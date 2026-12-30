@@ -50,16 +50,16 @@ const initial = {
   activity: [], files: [], admin: false, status: {}, ready: false,
 };
 
-function previewState() {
+function previewState(admin) {
   return {
-    ...initial, ready: true, admin: true, records: readLocal(keys.records, initialRecords),
+    ...initial, ready: true, admin, records: readLocal(keys.records, initialRecords),
     site: readLocal(keys.site, initialSite), study: readLocal(keys.study, emptyStudy),
     preferences: readLocal(keys.preferences, oldPanel()), activity: readLocal(keys.activity, []),
   };
 }
 
 export function useSiteState() {
-  const [state, setState] = useState(localPreview ? previewState : initial);
+  const [state, setState] = useState(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -67,10 +67,13 @@ export function useSiteState() {
   const pending = useRef({});
 
   useEffect(() => {
-    if (localPreview) return;
     let active = true;
     request('state').then((data) => {
       if (!active) return;
+      if (localPreview) {
+        setState(previewState(data.admin));
+        return;
+      }
       const site = data.site || initialSite;
       const study = data.study || readLocal(keys.study, emptyStudy);
       const preferences = data.preferences || initial.preferences;
@@ -85,7 +88,7 @@ export function useSiteState() {
   }, []);
 
   useEffect(() => {
-    if (!localPreview) return;
+    if (!localPreview || !state.ready || state.offline) return;
     try {
       for (const [key, storageKey] of Object.entries(keys)) localStorage.setItem(storageKey, JSON.stringify(state[key]));
     } catch {

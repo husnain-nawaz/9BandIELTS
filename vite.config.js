@@ -30,7 +30,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), routeIndexes, {
     name: '9bandielts-api',
     async configureServer(server) {
-      if (!connected) return;
       const { default: express } = await import('express');
       const { createApi } = await import('./backend/api.js');
       const app = express();
@@ -40,5 +39,10 @@ export default defineConfig({
   }],
   define: { __LOCAL_PREVIEW__: JSON.stringify(!connected) },
   publicDir: 'frontend/public',
-  server: { host: '127.0.0.1', port: 5199, strictPort: true },
+  server: {
+    host: '127.0.0.1',
+    port: 5199,
+    strictPort: true,
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.storage/**'] },
+  },
 });

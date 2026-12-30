@@ -36,7 +36,7 @@ export default function ApexPanel() {
 function WorkspaceLayout() {
   const [params, setParams] = useSearchParams();
   const current = PAGE_LINKS.find(({ view }) => view === params.get('view')) || PAGE_LINKS[0];
-  const { preferences: { collapsed, darkMode }, updatePreferences, status, setError } = useSite();
+  const { preferences: { collapsed, darkMode }, updatePreferences, status, account, setError } = useSite();
   const setCollapsed = (change) => updatePreferences({ collapsed: change(collapsed) });
   async function logout() {
     try {
@@ -76,7 +76,7 @@ function WorkspaceLayout() {
             <DashboardToolbarAction label={darkMode ? 'Light mode' : 'Dark mode'} onClick={() => updatePreferences({ darkMode: !darkMode })}>
               {darkMode ? <Sun size={17} /> : <Moon size={17} />}
             </DashboardToolbarAction>
-            {!localPreview && <DashboardToolbarAction label="Sign out" onClick={logout}><LogOut size={17} /></DashboardToolbarAction>}
+            <DashboardToolbarAction label="Sign out" onClick={logout}><LogOut size={17} /></DashboardToolbarAction>
           </div>
         </header>
         <div className="flex min-h-[calc(100dvh-4rem)]">
@@ -85,7 +85,7 @@ function WorkspaceLayout() {
           <main className="mx-auto min-w-0 max-w-7xl flex-1 space-y-5 p-4 sm:p-7">
             <div>
               <ApexPanelPageHeading className="text-2xl font-extrabold tracking-tight">{current.label}</ApexPanelPageHeading>
-              <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">9BandIELTS ApexPanel{localPreview && ' · Local preview'}</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">9BandIELTS ApexPanel · Superadmin · {account.email}</p>
               {!localPreview && !status.all && <p role="alert" className="mt-2 text-rose-600">Website database unavailable. Check the _all connection.</p>}
               {!localPreview && !status.questions && <p role="alert" className="mt-2 text-rose-600">Question bank unavailable. Check the _QB connection.</p>}
               {!localPreview && !status.storage && <p role="alert" className="mt-2 text-rose-600">Media storage unavailable.</p>}

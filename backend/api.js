@@ -15,7 +15,7 @@ export function createApi() {
   void setup();
 
   api.use(express.json({ limit: '2mb' }));
-  registerAuth(api);
+  registerAuth(api, all);
   api.get('/health', async (req, res) => {
     const status = await setup();
     await Promise.all([all, bank].map(async (db, i) => {
@@ -33,7 +33,7 @@ export function createApi() {
 
   api.get('/state', async (req, res) => {
     const status = await setup();
-    const state = { status, admin: req.admin, records: {}, activity: [], files: [] };
+    const state = { status, admin: req.admin, account: req.account, records: {}, activity: [], files: [] };
     if (status.all) Object.assign(state, await readSite(all.pool, req.admin, req.learner));
     if (req.admin && status.questions) {
       const { questions, files } = await readBank(bank.pool);

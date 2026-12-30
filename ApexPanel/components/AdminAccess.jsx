@@ -15,7 +15,8 @@ export default function AdminAccess() {
     }
     setBusy(true);
     try {
-      await request('login', 'POST', { password: event.currentTarget.elements.password.value });
+      const { email, password } = event.currentTarget.elements;
+      await request('login', 'POST', { email: email.value.trim(), password: password.value });
       window.location.reload();
     } catch (reason) {
       setError(reason.message);
@@ -28,7 +29,10 @@ export default function AdminAccess() {
       <h1 className="text-2xl font-bold">ApexPanel sign in</h1>
       {offline
         ? <p role="status" className="text-sm leading-relaxed text-slate-600">The sign-in service is unavailable. Start the Node.js app in Hostinger, then retry the connection.</p>
-        : <label>Admin password<input type="password" className="admin-field" required name="password" autoComplete="current-password" /></label>}
+        : <>
+          <label>Email<input type="email" className="admin-field" required name="email" autoComplete="username" /></label>
+          <label>Password<input type="password" className="admin-field" required name="password" autoComplete="current-password" /></label>
+        </>}
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       <div className="flex items-center justify-between">
         <button disabled={busy} className="admin-primary">{offline ? 'Retry connection' : 'Sign in'}</button>

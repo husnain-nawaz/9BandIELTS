@@ -51,6 +51,21 @@ export async function transaction(pool, operation) {
 }
 
 async function prepareSite(pool) {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ielts_admins (
+    id CHAR(36) PRIMARY KEY,
+    email VARCHAR(254) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(32) NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS ielts_admin_sessions (
+    token_hash CHAR(64) PRIMARY KEY,
+    admin_id CHAR(36) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    INDEX (expires_at),
+    FOREIGN KEY (admin_id) REFERENCES ielts_admins(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await pool.query(`CREATE TABLE IF NOT EXISTS ielts_data (
     category VARCHAR(40) NOT NULL,
     id VARCHAR(80) NOT NULL,

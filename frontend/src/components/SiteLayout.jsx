@@ -12,7 +12,7 @@ export function Brand() {
 }
 
 function Header() {
-  const { records } = useSite();
+  const { records, admin } = useSite();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const header = useRef(null);
@@ -47,6 +47,7 @@ function Header() {
         <NavLink to="/study-plan">Study plan</NavLink>
         <NavLink to="/resources">Resources</NavLink>
         <Link to="/#faq">FAQs</Link>
+        {admin && <NavLink to="/apexpanel">ApexPanel</NavLink>}
       </nav>
       <div className="flex items-center gap-2">
         <Link to="/dashboard" className="primary header-cta">
@@ -60,7 +61,7 @@ function Header() {
 }
 
 export default function SiteLayout() {
-  const { site } = useSite();
+  const { site, admin } = useSite();
   const location = useLocation();
   useEffect(() => {
     document.title = site.seoTitle;
@@ -82,7 +83,7 @@ export default function SiteLayout() {
         <Brand />
         <Link to="/resources">Resources</Link>
         <Link to="/support">Support</Link>
-        <Link to="/apexpanel">ApexPanel</Link>
+        {!admin && <Link to="/apexpanel">Admin sign in</Link>}
       </div>
     </footer>
   </div>;
