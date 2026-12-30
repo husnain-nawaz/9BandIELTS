@@ -37,10 +37,15 @@ function Attachment({ file, player }) {
   const url = file.url || `/api/media/${file.id}`;
   const type = file.mime || '';
   const name = file.name || 'Download attachment';
-  if (type.startsWith('audio/')) return <audio ref={player} className="my-3 w-full" aria-label={name} controls preload="metadata" src={url} />;
-  if (type.startsWith('video/')) return <video ref={player} className="my-3 max-h-96 w-full rounded-lg" aria-label={name} controls preload="metadata" src={url} />;
-  if (type.startsWith('image/')) return <img className="my-3 max-h-[32rem] max-w-full rounded-lg object-contain" src={url} alt={name} />;
-  return <a className="inline-link my-2 inline-block wrap-anywhere" href={url} download={name}>{name}</a>;
+  const Player = type.startsWith('audio/') ? 'audio' : type.startsWith('video/') ? 'video' : null;
+  if (type.startsWith('image/')) return <img className="my-3 max-h-[32rem] max-w-full rounded-lg object-contain"
+    src={url} alt={name} loading="lazy" decoding="async" />;
+  const download = <a className="inline-link my-2 inline-block wrap-anywhere" href={file.url || `${url}?download=1`} download={name}>{name}</a>;
+  if (!Player) return download;
+  return <div className="my-3 min-w-0">
+    <Player ref={player} className="max-h-96 w-full rounded-lg" aria-label={name} controls preload="none" src={url} />
+    {download}
+  </div>;
 }
 
 function Exercise({ entry, response, onResponse, checked, onSeek, sharedChoices }) {

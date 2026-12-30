@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Eye, Plus, Trash2, X } from 'lucide-react';
+import { Eye, Plus, X } from 'lucide-react';
 import { matchesMediaScope, moduleTracks, questionTrack } from '../../frontend/src/data/modules';
-import { activeRecords, useSite } from '../../frontend/src/data/site';
+import { activeRecords, localPreview, useSite } from '../../frontend/src/data/site';
 import PracticeQuestion from '../../frontend/src/components/PracticeQuestion';
-import { checkQuestion, difficulties, maxQuestionAttachments, questionMetadataFields, usesExercises } from '../../shared/questionBank';
+import { checkQuestion, difficulties, maxQuestionAttachments, maxQuestionMediaBytes, questionMetadataFields, usesExercises } from '../../shared/questionBank';
 import { questionExample } from '../../shared/questionExamples';
 import { defaultQuestionDetails, maxSpeakingPrompts, questionFormat } from '../../shared/questionFormats';
 import AccountConfirmationDialog from './AccountConfirmationDialog';
 import QuestionGroupsEditor, { AttachmentSelect, loadQuestionGroups, moveEntry, OrderButtons, serializeQuestionGroups } from './QuestionGroupsEditor';
+import QuestionMediaEditor from './QuestionMediaEditor';
 
-const supportedMedia = '.mp3,.wav,.ogg,.m4a,.mp4,.mov,.webm,.png,.jpg,.jpeg,.webp,.pdf';
 const isRecording = (entry) => /^(audio|video)\//.test(entry.mime || '');
 const textLines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 const newPrompt = (text = '') => ({ text, editorId: crypto.randomUUID() });
@@ -29,7 +29,7 @@ function NumberField({ label, value, onChange, min = 0, max }) {
 }
 
 export default function QuestionEditor({ record, module, track, onClose, onSaved }) {
-  const { records, files, saveRecord, uploadFile, busy } = useSite();
+  const { records, files, saveRecord, uploadFile, busy, status } = useSite();
   const format = questionFormat(module.id);
   const objective = usesExercises(module.group);
   const listening = module.group === 'listening';
@@ -59,10 +59,22 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
+  const [uploadBatch, setUploadBatch] = useState(null);
+  const [mediaError, setMediaError] = useState('');
+  const locked = busy || Boolean(uploadBatch);
+  const remainingAttachments = maxQuestionAttachments - draft.attachmentIds.length;
   const availableFiles = files.filter((entry) => entry.module &&
     matchesMediaScope(entry, module.id, draft.track) && !draft.attachmentIds.includes(entry.id));
   const attachments = draft.attachmentIds.map((id) => files.find((entry) => entry.id === id)).filter(Boolean);
   const recordings = attachments.filter(isRecording);
+  const mediaTargets = new Map();
+  for (const [id, label] of [
+    [listening ? draft.details.audioId || recordings[0]?.id : undefined, 'Main recording'],
+    ...prompts.map(({ mediaId }, index) => [mediaId, `Prompt ${index + 1}`]),
+    ...groups.map(({ mediaId }, index) => [mediaId, `Group ${index + 1}`]),
+  ]) {
+    if (id) mediaTargets.set(id, [...(mediaTargets.get(id) || []), label]);
+  }
   const cueCards = module.id === 'speaking-3' ? activeRecords(records, 'questions')
     .filter((entry) => entry.module === 'speaking-2' && entry.status === 'Published' &&
       ['Both', draft.track].includes(questionTrack(entry))) : [];
@@ -77,9 +89,8 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
   }
 
   function attach(id) {
-    setDraft((previous) => ({
-      ...previous, attachmentIds: [...new Set([...previous.attachmentIds, id])].slice(0, maxQuestionAttachments),
-    }));
+    setDraft((previous) => previous.attachmentIds.length >= maxQuestionAttachments || previous.attachmentIds.includes(id)
+      ? previous : { ...previous, attachmentIds: [...previous.attachmentIds, id] });
   }
 
   function detach(ids) {
@@ -111,12 +122,31 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
     change({ ...example, body: format.promptList && !exampleDetails.prompts ? '' : example.body, details: exampleDetails });
   }
 
-  async function upload(event) {
-    const added = event.target.files[0];
-    event.target.value = '';
-    if (!added) return;
-    const uploaded = await uploadFile(added, { module: module.id, track: draft.track });
-    if (uploaded) attach(uploaded.id);
+  async function upload(selected) {
+    if (!selected.length || locked) return;
+    if (selected.length > remainingAttachments) {
+      setMediaError(`This question has room for ${remainingAttachments} more ${remainingAttachments === 1 ? 'file' : 'files'}.`);
+      return;
+    }
+    const invalid = selected.find(({ size }) => !size || size > maxQuestionMediaBytes);
+    if (invalid) {
+      setMediaError(`${invalid.name} must be between 1 byte and 100 MB.`);
+      return;
+    }
+    setMediaError('');
+    try {
+      for (const [index, file] of selected.entries()) {
+        setUploadBatch({ current: index + 1, total: selected.length });
+        const uploaded = await uploadFile(file, { module: module.id, track: draft.track });
+        if (!uploaded) {
+          setMediaError(`Could not upload ${file.name}. ${index} of ${selected.length} files were added. Select the remaining files to retry.`);
+          break;
+        }
+        attach(uploaded.id);
+      }
+    } finally {
+      setUploadBatch(null);
+    }
   }
 
   function toQuestion(status) {
@@ -156,11 +186,11 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
       </div>
       <div className="flex flex-wrap gap-2">
         {!record.id && !preview && <button type="button" className="admin-button" onClick={useExample}
-          disabled={busy || Boolean(draft.name || draft.body || draft.material || points || groups.some((group) => group.items.length) || prompts.some((prompt) => prompt.text))}>Use example</button>}
-        <button type="button" className="admin-button" aria-pressed={preview} disabled={busy} onClick={() => setPreview(!preview)}>
+          disabled={locked || Boolean(draft.name || draft.body || draft.material || points || groups.some((group) => group.items.length) || prompts.some((prompt) => prompt.text))}>Use example</button>}
+        <button type="button" className="admin-button" aria-pressed={preview} disabled={locked} onClick={() => setPreview(!preview)}>
           <Eye size={16} /> {preview ? 'Back to editor' : 'Preview'}
         </button>
-        <button type="button" className="admin-button" aria-label="Close question editor" disabled={busy} onClick={onClose}><X size={16} /></button>
+        <button type="button" className="admin-button" aria-label="Close question editor" disabled={locked} onClick={onClose}><X size={16} /></button>
       </div>
     </header>
     {preview ? <PracticeQuestion item={{ ...toQuestion('Draft'), attachments }} skill={module.group} files={files} /> :
@@ -170,7 +200,7 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
           <TextField label="Title" maxLength={150} value={draft.name} onChange={(name) => change({ name })} />
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-semibold">Available to
-              <select className="admin-field" value={draft.track} disabled={busy || module.tracks.length === 1} onChange={(event) => selectTrack(event.target.value)}>
+              <select className="admin-field" value={draft.track} disabled={locked || module.tracks.length === 1} onChange={(event) => selectTrack(event.target.value)}>
                 {moduleTracks(module).map((option) => <option key={option} value={option}>{option === 'Both' ? 'Academic and General Training' : option}</option>)}
               </select>
             </label>
@@ -233,24 +263,14 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
         </section>
 
         <section className="admin-card space-y-3">
-          <h4 className="font-extrabold">{listening ? 'Recording and visuals' : speaking ? 'Examiner media' : 'Task attachments'}</h4>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-semibold">Add from question storage
-              <select className="admin-field" value="" disabled={busy || draft.attachmentIds.length >= maxQuestionAttachments}
-                onChange={(event) => { if (event.target.value) attach(event.target.value); }}>
-                <option value="">{availableFiles.length ? 'Select a file' : 'No files available in this module and track'}</option>
-                {availableFiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-              </select>
-            </label>
-            <label className="min-w-0 text-sm font-semibold">Upload attachment
-              <input className="admin-field" type="file" accept={supportedMedia} disabled={busy || draft.attachmentIds.length >= maxQuestionAttachments} onChange={upload} />
-            </label>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 className="font-extrabold">{listening ? 'Recording and visuals' : speaking ? 'Examiner media' : 'Task attachments'}</h4>
+            <span className="text-sm text-slate-500 dark:text-zinc-400">{draft.attachmentIds.length} / {maxQuestionAttachments} files</span>
           </div>
-          {attachments.map((file) => <div key={file.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-sm dark:bg-zinc-800">
-            <span className="min-w-0 truncate">{file.name}</span>
-            <button type="button" className="admin-button shrink-0" aria-label={`Detach ${file.name}`} disabled={busy}
-              onClick={() => detach([file.id])}><Trash2 size={15} /></button>
-          </div>)}
+          <QuestionMediaEditor attachments={attachments} availableFiles={availableFiles} remaining={remainingAttachments}
+            targets={mediaTargets} disabled={locked} uploadDisabled={locked || !remainingAttachments || (!status.storage && !localPreview)}
+            uploading={uploadBatch} error={mediaError} onUpload={upload}
+            onAttach={(id) => { attach(id); setMediaError(''); }} onDetach={(id) => detach([id])} />
           {listening && <AttachmentSelect label="Main recording" value={draft.details.audioId} files={recordings} emptyLabel="Use the first recording"
             onChange={(audioId) => changeDetails({ audioId })} />}
         </section>
@@ -289,13 +309,13 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
         </details>
         {error && <p role="alert" className="rounded-xl bg-rose-100 px-4 py-3 text-sm font-semibold text-rose-800">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="admin-primary" disabled={busy} onClick={() => requestSave('Published')}>
+          <button type="button" className="admin-primary" disabled={locked} onClick={() => requestSave('Published')}>
             {record.status === 'Published' ? 'Update published question' : 'Publish question'}
           </button>
-          <button type="button" className="admin-button" disabled={busy} onClick={() => requestSave('Draft')}>
+          <button type="button" className="admin-button" disabled={locked} onClick={() => requestSave('Draft')}>
             {record.status === 'Published' ? 'Move to draft' : 'Save draft'}
           </button>
-          <button type="button" className="admin-button" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="button" className="admin-button" disabled={locked} onClick={onClose}>Cancel</button>
         </div>
       </form>}
     {confirmation && <AccountConfirmationDialog

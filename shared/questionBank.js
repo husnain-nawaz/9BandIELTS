@@ -2,6 +2,7 @@ import { checkQuestionDetails, maxExerciseItems } from './questionFormats.js';
 
 export const difficulties = ['Easy', 'Medium', 'Hard'];
 export const maxQuestionAttachments = 20;
+export const maxQuestionMediaBytes = 100 * 1024 * 1024;
 export const questionMetadataFields = { reference: 80, source: 120, book: 120, category: 120 };
 
 export const exerciseTypes = {

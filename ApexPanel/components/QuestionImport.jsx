@@ -56,6 +56,14 @@ export default function QuestionImport({ scope, onClose }) {
       Upload a ZIP with its question manifest and media, or select one JSON file and its matching media files together.
       Questions are saved as drafts and linked to files in their module folder.
     </p>
+    <details className="text-sm text-slate-600 dark:text-zinc-300">
+      <summary className="cursor-pointer font-semibold">Media paths in the manifest</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        <li>List general files in <code>attachments</code>.</li>
+        <li>Put the main Listening recording in <code>details.audioPath</code>.</li>
+        <li>Set <code>mediaPath</code> on a Speaking prompt or an exercise group to assign its clip or visual.</li>
+      </ul>
+    </details>
     {scope && <p className="text-sm text-slate-600 dark:text-zinc-300">This upload accepts only questions for the selected module and track.</p>}
     <label>Question package and attachments
       <input type="file" multiple className="admin-field" accept=".zip,.json,.mp3,.m4a,.ogg,.wav,.mp4,.webm,.mov,.jpeg,.jpg,.png,.webp,.pdf"

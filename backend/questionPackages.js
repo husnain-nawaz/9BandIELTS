@@ -199,17 +199,33 @@ async function compile(index, root, scope, readRoots) {
       if (!Array.isArray(attached) || attached.length > maxQuestionAttachments) {
         throw problem(400, `Provide up to ${maxQuestionAttachments} attachments as a list of file paths.`);
       }
-      const files = [...new Set(attached.map((entry) => {
-        const name = typeof entry === 'string' ? entry : entry?.path;
+      const files = new Set();
+      function attach(name, kind) {
         const file = resolveFile(index, name, recordFile);
         if (!file) throw problem(400, `Attachment missing from the package: ${name}.`);
         const { mime } = describeMedia(path.posix.basename(file.name));
+        if (kind === 'recording' && !/^(audio|video)\//.test(mime)) throw problem(400, `Choose an audio or video file for ${name}.`);
+        if (kind === 'visual' && !mime.startsWith('image/') && mime !== 'application/pdf') {
+          throw problem(400, `Choose an image or PDF for ${name}.`);
+        }
         if (!file.size || file.size > mediaMaxBytes) throw problem(413, `Attachment is empty or exceeds 100 MB: ${file.name}.`);
         file.mime = mime;
         assets.add(file);
+        files.add(file);
         return file;
-      }))];
-      questions.push({ item, files, source });
+      }
+      for (const entry of attached) attach(typeof entry === 'string' ? entry : entry?.path);
+      const { audioPath, prompts, sections } = item.details || {};
+      if (audioPath !== undefined && !item.module.startsWith('listening-')) {
+        throw problem(400, 'Choose a main recording only for a Listening question.');
+      }
+      const mediaLinks = {
+        audio: audioPath === undefined ? undefined : attach(audioPath, 'recording'),
+        prompts: prompts?.map(({ mediaPath }) => mediaPath === undefined ? undefined : attach(mediaPath, 'recording')),
+        sections: sections?.map(({ mediaPath }) => mediaPath === undefined ? undefined : attach(mediaPath, 'visual')),
+      };
+      if (files.size > maxQuestionAttachments) throw problem(400, `Provide up to ${maxQuestionAttachments} unique attachments per question.`);
+      questions.push({ item, files: [...files], mediaLinks, source });
     } catch (error) {
       if (error.publicMessage) throw problem(error.status, `Question ${indexInPackage + 1}. ${error.publicMessage}`);
       throw error;

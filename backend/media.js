@@ -6,8 +6,9 @@ import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { audit, problem, transaction } from './database.js';
 import { findModule, mediaFolder, moduleTracks, questionModules } from '../frontend/src/data/modules.js';
+import { maxQuestionMediaBytes } from '../shared/questionBank.js';
 
-export const mediaMaxBytes = 100 * 1024 * 1024;
+export const mediaMaxBytes = maxQuestionMediaBytes;
 const mimeByExtension = {
   '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',

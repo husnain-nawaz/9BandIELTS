@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { answerSlots, exerciseTypes, maxQuestionAttachments, typesForSkill } from '../../shared/questionBank';
 import { maxExerciseItems, maxExerciseSections, numberedExerciseGroups } from '../../shared/questionFormats';
@@ -59,12 +60,14 @@ export function OrderButtons({ index, length, label, onMove, onRemove }) {
 }
 
 export function AttachmentSelect({ label, value, onChange, files, emptyLabel = 'None selected' }) {
-  return <label className="block text-sm font-semibold">
-    {label}<select className="admin-field" value={value || ''} onChange={(event) => onChange(event.target.value || undefined)}>
+  const id = useId();
+  return <div className="min-w-0">
+    <label className="block text-sm font-semibold" htmlFor={id}>{label}</label>
+    <select id={id} className="admin-field mt-2" value={value || ''} onChange={(event) => onChange(event.target.value || undefined)}>
       <option value="">{files.length ? emptyLabel : 'Attach a compatible file first'}</option>
       {files.slice(0, maxQuestionAttachments).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
     </select>
-  </label>;
+  </div>;
 }
 
 function ExerciseEditor({ item, number, onChange, sharedChoices, listening, controls }) {

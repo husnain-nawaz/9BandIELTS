@@ -16,6 +16,22 @@ function importId(item) {
   return `imp-${createHash('sha256').update(JSON.stringify([module, track, identity])).digest('hex')}`;
 }
 
+function bindQuestionMedia(details, links, savedFileIds) {
+  if (!details) return undefined;
+  const { audioPath: _audioPath, prompts, sections, ...settings } = details;
+  function bindEntries(entries, media) {
+    return entries?.map(({ mediaPath: _mediaPath, ...entry }, index) => ({
+      ...entry, ...(media[index] ? { mediaId: savedFileIds.get(media[index]) } : {}),
+    }));
+  }
+  return {
+    ...settings,
+    ...(links.audio ? { audioId: savedFileIds.get(links.audio) } : {}),
+    prompts: bindEntries(prompts, links.prompts),
+    sections: bindEntries(sections, links.sections),
+  };
+}
+
 async function savePackage(pool, questions) {
   const entries = questions.map((entry) => ({ ...entry, id: importId(entry.item) }))
     .sort((a, b) => a.id.localeCompare(b.id));
@@ -26,7 +42,7 @@ async function savePackage(pool, questions) {
   let readyToCommit = false;
   try {
     await transaction(pool, async (conn) => {
-      for (const { id, item, files: attachments, source } of entries) {
+      for (const { id, item, files: attachments, mediaLinks, source } of entries) {
         try {
           await conn.execute('INSERT INTO ielts_questions (id,module_id,payload) VALUES (?,?,?)',
             [id, item.module, '{}']);
@@ -36,7 +52,7 @@ async function savePackage(pool, questions) {
           continue;
         }
         const scope = getMediaScope(item.module, item.track);
-        const attachmentIds = [];
+        const savedFileIds = new Map();
         for (const source of attachments) {
           const key = JSON.stringify([scope.module, scope.track, source.name]);
           let file = files.get(key);
@@ -50,9 +66,11 @@ async function savePackage(pool, questions) {
             await insertMedia(conn, file);
             files.set(key, file);
           }
-          attachmentIds.push(file.id);
+          savedFileIds.set(source, file.id);
         }
-        const payload = questionPayload({ ...item, id, attachmentIds });
+        const payload = questionPayload({
+          ...item, id, attachmentIds: [...savedFileIds.values()], details: bindQuestionMedia(item.details, mediaLinks, savedFileIds),
+        });
         await conn.execute('UPDATE ielts_questions SET payload=?,media_id=? WHERE id=?',
           [JSON.stringify(payload), payload.mediaId, id]);
         await addQuestionAttachments(conn, payload);
