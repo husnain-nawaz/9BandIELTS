@@ -2,9 +2,13 @@ import { useEffect, useId, useRef } from 'react';
 import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useApexPanelPins } from './ApexPanelPagePin';
 import { MAIN_LINKS, PAGE_LINKS, PLUGIN_LINKS, SETTINGS_LINK } from '../navigation';
+import QuestionBankNavigation from './QuestionBankNavigation';
+
+const questionShortcuts = new Set(['overview', 'questions', 'file-manager']);
 
 export default function ApexPanelSidebar({
   darkMode, activeView, collapsed, setCollapsed, drawerOpen, mobileTriggerRef, onCloseDrawer, onSelectView,
+  questionTrack, activeQuestionModule, onQuestionTrackChange, onQuestionModuleSelect,
 }) {
   const navId = useId();
   const drawerId = `${navId}-drawer`;
@@ -13,6 +17,7 @@ export default function ApexPanelSidebar({
   const availableLinks = new Map(PAGE_LINKS.map((link) => [link.view, link]));
   const pinnedLinks = pins.map((id) => availableLinks.get(id)).filter(Boolean);
   const pinnedIds = new Set(pins);
+  const visibleMainLinks = MAIN_LINKS.filter(({ view }) => !pinnedIds.has(view));
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -45,7 +50,7 @@ export default function ApexPanelSidebar({
   );
 
   function renderLink({ view, label, Icon }, compact) {
-    const active = activeView === view;
+    const active = activeView === view && (view !== 'questions' || compact || !activeQuestionModule);
     return <button key={view} type="button" aria-current={active ? 'page' : undefined} aria-label={label}
       title={compact ? label : undefined} onClick={() => { onSelectView(view); onCloseDrawer(); }}
       className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl text-left text-xs font-bold lg:min-h-9
@@ -116,7 +121,11 @@ export default function ApexPanelSidebar({
           </div>
           <div className="my-2 border-t border-theme-primary/15" />
         </>}
-        {MAIN_LINKS.filter(({ view }) => !pinnedIds.has(view)).map((link) => renderLink(link, compact))}
+        {visibleMainLinks.filter(({ view }) => questionShortcuts.has(view)).map((link) => renderLink(link, compact))}
+        {!compact && <QuestionBankNavigation track={questionTrack} activeModule={activeQuestionModule}
+          onTrackChange={onQuestionTrackChange} onModuleSelect={(module) => { onQuestionModuleSelect(module); onCloseDrawer(); }} />}
+        {renderSectionLabel('Manage', compact)}
+        {visibleMainLinks.filter(({ view }) => !questionShortcuts.has(view)).map((link) => renderLink(link, compact))}
         {PLUGIN_LINKS.some(({ view }) => !pinnedIds.has(view)) && renderSectionLabel('Plugins', compact)}
         {PLUGIN_LINKS.filter(({ view }) => !pinnedIds.has(view)).map((link) => renderLink(link, compact))}
       </nav>
