@@ -15,7 +15,51 @@ const examples = {
   grammar: ['Past simple', 'Use the past simple form of the verb in brackets.', '', 'We ___ (visit) the exhibition last weekend.', 'visited'],
 };
 
+const section = (type, instructions, fields = {}) => ({ type, title: '', instructions, count: 1, ...fields });
+
+const formatExamples = {
+  'listening-1': {
+    details: { sections: [section('form', 'Write one word for the appointment day.', { wordLimit: 1 })] },
+    items: [{ type: 'form', prompt: 'Appointment day: ___', options: [], answers: ['Thursday'] }],
+  },
+  'listening-2': {
+    details: { sections: [section('multiple', 'Choose two places mentioned in the tour.')] },
+    items: [{ type: 'multiple', prompt: 'Which two places does the guide mention?', choiceCount: 2,
+      options: ['Tool shed', 'Greenhouse', 'Car park', 'Café'], answers: ['Tool shed', 'Greenhouse'] }],
+  },
+  'listening-3': {
+    details: { sections: [section('single', 'Choose one answer.')] },
+    items: [{ type: 'single', prompt: 'What will Ben prepare?', options: ['A survey', 'An interview', 'A presentation'], answers: ['A survey'] }],
+  },
+  'listening-4': {
+    details: { sections: [section('notes', 'Complete the notes with one word.', { wordLimit: 1 })] },
+    items: [{ type: 'notes', prompt: 'Leaves cool streets by providing ___.', options: [], answers: ['shade'] }],
+  },
+  'reading-academic': {
+    details: { sections: [section('headings', 'Choose the best heading for the paragraph.',
+      { choices: ['How flowers attract insects at night', 'The colours of moth wings', 'Why insects avoid daylight'] })] },
+    items: [{ type: 'headings', prompt: 'Paragraph A', options: ['How flowers attract insects at night', 'The colours of moth wings',
+      'Why insects avoid daylight'], answers: ['How flowers attract insects at night'] }],
+  },
+  'reading-general': {
+    details: { sections: [section('tfng', 'Decide whether the statement agrees with the notice.')] },
+    items: [{ type: 'tfng', prompt: 'A study room can be reserved for three hours.', options: [], answers: ['False'] }],
+  },
+  diagram: { details: { variant: 'Bar chart' } },
+  letter: {
+    body: 'You booked a study room, but it was in use when you arrived. Write to the library manager.',
+    details: { variant: 'Formal', recipient: 'The library manager', bullets: [
+      'Explain why you booked the room.', 'Describe what happened.', 'Suggest a way to prevent the problem.',
+    ] },
+  },
+  essay: { details: { variant: 'Discuss both views' } },
+  'speaking-2': {
+    body: 'Describe a skill you learned recently.',
+    details: { bullets: ['What the skill is', 'Why you wanted to learn it', 'How you practised it', 'How you use it now'] },
+  },
+};
+
 export function questionExample(moduleId) {
   const [name, body, material = '', prompt, answer] = examples[moduleId];
-  return { name, body, material, items: prompt ? [{ type: 'short', prompt, options: [], answers: [answer] }] : [] };
+  return { name, body, material, items: prompt ? [{ type: 'short', prompt, options: [], answers: [answer] }] : [], ...formatExamples[moduleId] };
 }

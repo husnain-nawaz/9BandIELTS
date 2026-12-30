@@ -41,7 +41,8 @@ export default function QuestionBank({ track, current, onNavigate, onTrackChange
         <p className="text-sm font-semibold text-theme-primary">{current.skill}</p>
         <h2 id="question-module-title" className="text-xl font-extrabold">{current.name}</h2>
       </header>
-      <RecordsPanel key={`${current.id}/${track}`} view="questions" questionModule={current} track={track} />
+      <RecordsPanel key={`${current.id}/${track}`} view="questions" questionModule={current} track={track}
+        onQuestionTrackChange={(nextTrack) => onNavigate(nextTrack, current.id)} />
     </section> : <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {moduleGroups.map(({ id, Icon, name }) => <section key={id} aria-label={name}
         className={`admin-card self-stretch space-y-3 !p-4 ${id === 'tools' ? 'sm:col-span-2' : ''}`}>

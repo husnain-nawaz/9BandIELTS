@@ -142,16 +142,18 @@ function normalizeQuestion(row, defaults, scope) {
     throw problem(400, 'The question belongs to a different storage folder. Use that folder or import from All modules.');
   }
   const name = row.name ?? row.title;
-  const body = row.body ?? row.prompt ?? row.instructions;
+  const body = row.body ?? row.prompt ?? row.instructions ?? '';
   const material = row.material ?? row.passage ?? row.transcript;
   if (typeof name !== 'string' || !name.trim() || name.length > 150 ||
-      typeof body !== 'string' || !body.trim()) throw problem(400, 'Each question needs a title and prompt.');
+      typeof body !== 'string' || (!body.trim() && !row.details?.sections?.length && !row.details?.prompts?.length)) {
+    throw problem(400, 'Each question needs a title and prompt.');
+  }
   const referenceValue = row.reference ?? row.sourceId ?? row.questionNumber ?? row.id;
   const reference = typeof referenceValue === 'number' ? String(referenceValue)
     : typeof referenceValue === 'string' ? referenceValue.trim() || undefined : referenceValue;
   const item = {
     module: module.id, track, name: name.trim(), body, material,
-    answer: row.answer ?? row.sampleAnswer, items: row.items, difficulty: row.difficulty,
+    answer: row.answer ?? row.sampleAnswer, items: row.items, details: row.details, difficulty: row.difficulty,
     reference, source: row.source ?? defaults.source, book: row.book ?? defaults.book,
     category: row.category ?? defaults.category, status: 'Draft',
   };

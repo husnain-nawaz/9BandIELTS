@@ -53,14 +53,14 @@ async function readQuestions(pool, moduleId) {
 
 export function questionPayload(item) {
   const {
-    id, module, name, status, answer, material, items,
+    id, module, name, status, answer, material, items, details,
     body = '', difficulty = 'Medium', deleted = false,
   } = item;
   const attachmentIds = [...new Set([item.mediaId, ...(item.attachmentIds || [])].filter(Boolean))];
   const mediaId = attachmentIds[0] || null;
   const metadata = Object.fromEntries(Object.keys(questionMetadataFields).filter((field) => item[field]).map((field) => [field, item[field]]));
   return {
-    id, module, name, body, answer, status, deleted, mediaId, material, items, difficulty, track: questionTrack(item),
+    id, module, name, body, answer, status, deleted, mediaId, material, items, details, difficulty, track: questionTrack(item),
     attachmentIds, ...metadata,
   };
 }

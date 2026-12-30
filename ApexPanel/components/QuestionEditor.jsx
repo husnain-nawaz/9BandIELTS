@@ -1,60 +1,114 @@
 import { useState } from 'react';
-import { ArrowLeft, Eye, Plus, Trash2 } from 'lucide-react';
-import { matchesMediaScope, questionTrack } from '../../frontend/src/data/modules';
-import { useSite } from '../../frontend/src/data/site';
+import { Eye, Plus, Trash2, X } from 'lucide-react';
+import { matchesMediaScope, moduleTracks, questionTrack } from '../../frontend/src/data/modules';
+import { activeRecords, useSite } from '../../frontend/src/data/site';
 import PracticeQuestion from '../../frontend/src/components/PracticeQuestion';
-import { checkQuestion, difficulties, exerciseOptions, exerciseTypes, maxQuestionAttachments, questionMetadataFields, typesForSkill, usesExercises } from '../../shared/questionBank';
+import { checkQuestion, difficulties, maxQuestionAttachments, questionMetadataFields, usesExercises } from '../../shared/questionBank';
 import { questionExample } from '../../shared/questionExamples';
+import { defaultQuestionDetails, maxSpeakingPrompts, questionFormat } from '../../shared/questionFormats';
 import AccountConfirmationDialog from './AccountConfirmationDialog';
+import QuestionGroupsEditor, { AttachmentSelect, loadQuestionGroups, moveEntry, OrderButtons, serializeQuestionGroups } from './QuestionGroupsEditor';
 
 const supportedMedia = '.mp3,.wav,.ogg,.m4a,.mp4,.mov,.webm,.png,.jpg,.jpeg,.webp,.pdf';
-const promptLabels = {
-  reading: 'Instructions', listening: 'Instructions', writing: 'Writing prompt', speaking: 'Speaking prompt', tools: 'Instructions',
-};
+const isRecording = (entry) => /^(audio|video)\//.test(entry.mime || '');
+const textLines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+const newPrompt = (text = '') => ({ text, editorId: crypto.randomUUID() });
 
-function editorItems(items) {
-  return items.map((item) => ({ ...item, editorId: crypto.randomUUID() }));
+function TextField({ label, value, onChange, rows, maxLength, placeholder }) {
+  const attributes = { className: 'admin-field', value: value ?? '', maxLength, placeholder, onChange: (event) => onChange(event.target.value) };
+  return <label className="block text-sm font-semibold">{label}
+    {rows ? <textarea {...attributes} rows={rows} /> : <input {...attributes} />}
+  </label>;
+}
+
+function NumberField({ label, value, onChange, min = 0, max }) {
+  return <label className="block text-sm font-semibold">{label}
+    <input className="admin-field" type="number" min={min} max={max} value={value ?? ''}
+      onChange={(event) => onChange(event.target.value === '' ? undefined : Number(event.target.value))} />
+  </label>;
 }
 
 export default function QuestionEditor({ record, module, track, onClose, onSaved }) {
-  const { files, saveRecord, uploadFile, busy } = useSite();
+  const { records, files, saveRecord, uploadFile, busy } = useSite();
+  const format = questionFormat(module.id);
+  const objective = usesExercises(module.group);
+  const listening = module.group === 'listening';
+  const reading = module.group === 'reading';
+  const writing = module.group === 'writing';
+  const speaking = module.group === 'speaking';
   const [draft, setDraft] = useState(() => ({
     ...record,
     id: record.id || crypto.randomUUID(),
     module: module.id,
     name: record.name || '',
-    body: record.body || '',
+    body: format.promptList && !record.details?.prompts ? '' : record.body || '',
     material: record.material || '',
     answer: record.answer || '',
-    attachmentIds: record.attachmentIds || (record.mediaId ? [record.mediaId] : []),
+    attachmentIds: [...new Set([...(record.attachmentIds || []), record.mediaId].filter(Boolean))],
     difficulty: record.difficulty || 'Medium',
     track: record.id ? questionTrack(record, module) : module.tracks.length === 1 ? track : 'Both',
-    items: editorItems(record.items || []),
+    details: { ...defaultQuestionDetails(module.id), ...record.details },
   }));
+  const [groups, setGroups] = useState(() => objective ? loadQuestionGroups(record, format.defaultType) : []);
+  const [prompts, setPrompts] = useState(() => {
+    const existing = record.details?.prompts?.map((prompt) => ({ ...newPrompt(), ...prompt }));
+    if (existing || !format.promptList) return existing || [];
+    return [newPrompt(record.body?.trim() ? record.body : '')];
+  });
+  const [points, setPoints] = useState(() => draft.details.bullets?.join('\n') || '');
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
-  const types = typesForSkill(module.group);
   const availableFiles = files.filter((entry) => entry.module &&
     matchesMediaScope(entry, module.id, draft.track) && !draft.attachmentIds.includes(entry.id));
   const attachments = draft.attachmentIds.map((id) => files.find((entry) => entry.id === id)).filter(Boolean);
-  const materialLabel = { reading: 'Reading passage', listening: 'Transcript' }[module.group];
-  const mediaLabel = { listening: 'Audio or video', writing: 'Image or document', speaking: 'Audio, video or image' }[module.group] || 'Attachment';
-  const trackOptions = module.tracks.length === 1 ? module.tracks : ['Both', ...module.tracks];
+  const recordings = attachments.filter(isRecording);
+  const cueCards = module.id === 'speaking-3' ? activeRecords(records, 'questions')
+    .filter((entry) => entry.module === 'speaking-2' && entry.status === 'Published' &&
+      ['Both', draft.track].includes(questionTrack(entry))) : [];
+  const materialLabel = reading ? 'Reading passage' : listening ? 'Listening transcript' : 'Chart or diagram data';
 
   function change(fields) {
     setDraft((previous) => ({ ...previous, ...fields }));
   }
 
-  function useExample() {
-    const example = questionExample(module.id);
-    change({ ...example, answer: '', items: editorItems(example.items) });
+  function changeDetails(fields) {
+    setDraft((previous) => ({ ...previous, details: { ...previous.details, ...fields } }));
   }
 
-  function changeItem(index, fields) {
+  function attach(id) {
     setDraft((previous) => ({
-      ...previous, items: previous.items.map((item, position) => position === index ? { ...item, ...fields } : item),
+      ...previous, attachmentIds: [...new Set([...previous.attachmentIds, id])].slice(0, maxQuestionAttachments),
     }));
+  }
+
+  function detach(ids) {
+    setDraft((previous) => ({
+      ...previous, attachmentIds: previous.attachmentIds.filter((id) => !ids.includes(id)),
+      details: { ...previous.details, audioId: ids.includes(previous.details.audioId) ? undefined : previous.details.audioId },
+    }));
+    setGroups((previous) => previous.map((group) => ids.includes(group.mediaId) ? { ...group, mediaId: undefined } : group));
+    setPrompts((previous) => previous.map((prompt) => ids.includes(prompt.mediaId) ? { ...prompt, mediaId: undefined } : prompt));
+  }
+
+  function selectTrack(nextTrack) {
+    const incompatible = attachments.filter((file) => !matchesMediaScope(file, module.id, nextTrack));
+    if (incompatible.length) detach(incompatible.map(({ id }) => id));
+    const cueChanged = draft.details.relatedCueId && !cueCards.some((cue) => cue.id === draft.details.relatedCueId &&
+      ['Both', nextTrack].includes(questionTrack(cue)));
+    if (cueChanged) changeDetails({ relatedCueId: undefined, relatedCueTitle: undefined });
+    change({ track: nextTrack });
+    setError(incompatible.length ? 'Files from the previous track were detached. They are still available in question storage.' : '');
+  }
+
+  function useExample() {
+    const example = questionExample(module.id);
+    const exampleDetails = { ...defaultQuestionDetails(module.id), ...example.details };
+    if (format.promptList) setPrompts((exampleDetails.prompts || textLines(example.body).map((text) => ({ text })))
+      .map((prompt) => ({ ...newPrompt(), ...prompt })));
+    if (objective) setGroups(loadQuestionGroups({ ...example, details: exampleDetails }, format.defaultType));
+    setPoints(exampleDetails.bullets?.join('\n') || '');
+    change({ ...example, body: format.promptList && !exampleDetails.prompts ? '' : example.body, details: exampleDetails });
   }
 
   async function upload(event) {
@@ -62,7 +116,21 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
     event.target.value = '';
     if (!added) return;
     const uploaded = await uploadFile(added, { module: module.id, track: draft.track });
-    if (uploaded) change({ attachmentIds: [...draft.attachmentIds, uploaded.id] });
+    if (uploaded) attach(uploaded.id);
+  }
+
+  function toQuestion(status) {
+    const details = { ...draft.details };
+    const item = { ...draft, details, status, name: draft.name.trim(), mediaId: draft.attachmentIds[0] || null };
+    delete item.attachments;
+    if (objective) {
+      const result = serializeQuestionGroups(groups);
+      details.sections = result.sections;
+      item.items = result.items;
+    }
+    if (format.promptList) details.prompts = prompts.map(({ editorId: _editorId, ...prompt }) => ({ ...prompt, text: prompt.text.trim() }));
+    if (module.id === 'letter' || module.id === 'speaking-2') details.bullets = textLines(points);
+    return item;
   }
 
   async function save(item) {
@@ -72,188 +140,168 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
   }
 
   function requestSave(status) {
-    const item = {
-      ...draft, status, name: draft.name.trim(), mediaId: draft.attachmentIds[0] || null,
-      items: draft.items.map(({ type, prompt, options, answers }) => ({
-        type, prompt: prompt.trim(), options: options.map((value) => value.trim()).filter((value) => status === 'Draft' || value),
-        answers: answers.map((value) => value.trim()).filter(Boolean),
-      })),
-    };
+    const item = toQuestion(status);
     const problem = !item.name ? 'Enter a title.' : checkQuestion(item, module);
     setError(problem);
     if (problem) return;
     if (status === 'Published' || record.status === 'Published') setConfirmation(item);
-    else save(item);
+    else void save(item);
   }
 
-  if (preview) return <section className="space-y-4">
-    <button type="button" className="admin-button" onClick={() => setPreview(false)}><ArrowLeft size={16} /> Back to editor</button>
-    <PracticeQuestion item={{ ...draft, attachments }} skill={module.group} files={files} />
-  </section>;
-
-  return <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
-    <section className="admin-card space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-extrabold">{record.id ? 'Edit question' : 'Add question'}</h3>
-        <div className="flex flex-wrap gap-2">
-          {!record.id && <button type="button" className="admin-button" disabled={busy || Boolean(draft.name || draft.body || draft.items.length)}
-            onClick={useExample}>Use example</button>}
-          <button type="button" className="admin-button" disabled={busy} onClick={() => setPreview(true)}><Eye size={16} /> Preview</button>
-        </div>
+  return <section aria-labelledby="question-editor-title" className="space-y-4">
+    <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div>
+        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-theme-primary">{format.label}</p>
+        <h3 id="question-editor-title" tabIndex={-1} className="text-xl font-extrabold">{record.id ? 'Edit question' : 'Add question'}</h3>
       </div>
-      <label>Title<input name="title" className="admin-field" maxLength={150} value={draft.name}
-        onChange={(event) => change({ name: event.target.value })} /></label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="font-semibold">Available to
-          <select className="admin-field" value={draft.track} disabled={trackOptions.length === 1}
-            onChange={(event) => change({ track: event.target.value })}>
-            {trackOptions.map((option) => <option key={option} value={option}>{option === 'Both' ? 'Academic and General Training' : option}</option>)}
-          </select>
-        </label>
-        <label className="font-semibold">Difficulty
-          <select className="admin-field" value={draft.difficulty} onChange={(event) => change({ difficulty: event.target.value })}>
-            {difficulties.map((option) => <option key={option}>{option}</option>)}
-          </select>
-        </label>
-      </div>
-      <details className="rounded-xl border border-slate-200 px-4 py-3 dark:border-zinc-700">
-        <summary className="cursor-pointer font-semibold">Question reference and source</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {Object.entries(questionMetadataFields).map(([field, maxLength]) => <label key={field} className="font-semibold capitalize">
-            {field}<input className="admin-field" maxLength={maxLength} value={draft[field] || ''}
-              onChange={(event) => change({ [field]: event.target.value })} />
-          </label>)}
-        </div>
-        {record.id?.startsWith('imp-') && <a className="admin-button mt-3" href={`/api/question-import/${record.id}/source`}>
-          Download original JSON
-        </a>}
-      </details>
-      <label>{module.id === 'speaking-2' ? 'Cue card' : promptLabels[module.group]}
-        <textarea className="admin-field" rows={4} maxLength={12000} value={draft.body}
-          onChange={(event) => change({ body: event.target.value })} />
-      </label>
-      {materialLabel && <label>{materialLabel}
-        <textarea className="admin-field" rows={6} maxLength={30000} value={draft.material}
-          onChange={(event) => change({ material: event.target.value })} />
-      </label>}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="font-semibold">Add from storage
-          <select className="admin-field" value="" disabled={draft.attachmentIds.length >= maxQuestionAttachments}
-            onChange={(event) => {
-              if (event.target.value) change({ attachmentIds: [...draft.attachmentIds, event.target.value] });
-            }}>
-            <option value="">Select a file</option>
-            {availableFiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-          </select>
-        </label>
-        <label className="font-semibold">Upload attachment
-          <input className="admin-field" type="file" accept={supportedMedia}
-            disabled={busy || draft.attachmentIds.length >= maxQuestionAttachments} onChange={upload} />
-        </label>
-      </div>
-      {attachments.length > 0 && <div className="space-y-2">
-        <p className="font-semibold">{mediaLabel}</p>
-        {attachments.map((file) => <div key={file.id} className="flex items-center justify-between gap-2">
-          <span className="truncate">{file.name}</span>
-          <button type="button" className="admin-button" aria-label={`Detach ${file.name}`}
-            onClick={() => change({ attachmentIds: draft.attachmentIds.filter((id) => id !== file.id) })}><Trash2 size={15} /></button>
-        </div>)}
-      </div>}
-      <label>{draft.items.length ? 'Explanation (optional)' : 'Sample answer (optional)'}
-        <textarea className="admin-field" rows={4} maxLength={12000} value={draft.answer}
-          onChange={(event) => change({ answer: event.target.value })} />
-      </label>
-    </section>
-
-    {usesExercises(module.group) && <section className="admin-card space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-extrabold">Questions and answer key</h3>
-        <button type="button" className="admin-button" disabled={draft.items.length >= 40}
-          onClick={() => change({ items: [...draft.items, ...editorItems([{ type: 'short', prompt: '', options: [], answers: [] }])] })}>
-          <Plus size={16} /> Add item
+      <div className="flex flex-wrap gap-2">
+        {!record.id && !preview && <button type="button" className="admin-button" onClick={useExample}
+          disabled={busy || Boolean(draft.name || draft.body || draft.material || points || groups.some((group) => group.items.length) || prompts.some((prompt) => prompt.text))}>Use example</button>}
+        <button type="button" className="admin-button" aria-pressed={preview} disabled={busy} onClick={() => setPreview(!preview)}>
+          <Eye size={16} /> {preview ? 'Back to editor' : 'Preview'}
         </button>
-      </header>
-      {draft.items.map((item, index) => <ExerciseEditor key={item.editorId} item={item} index={index} types={types}
-        onChange={(fields) => changeItem(index, fields)}
-        onRemove={() => change({ items: draft.items.filter((entry) => entry.editorId !== item.editorId) })} />)}
-    </section>}
-    {error && <p role="alert" className="rounded-xl bg-rose-100 px-4 py-3 font-semibold text-rose-800">{error}</p>}
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className="admin-primary" disabled={busy}
-        onClick={() => requestSave('Published')}>{record.status === 'Published' ? 'Update published question' : 'Publish question'}</button>
-      <button type="button" className="admin-button" disabled={busy}
-        onClick={() => requestSave('Draft')}>{record.status === 'Published' ? 'Move to draft' : 'Save draft'}</button>
-      <button type="button" className="admin-button" disabled={busy} onClick={onClose}>Cancel</button>
-    </div>
+        <button type="button" className="admin-button" aria-label="Close question editor" disabled={busy} onClick={onClose}><X size={16} /></button>
+      </div>
+    </header>
+    {preview ? <PracticeQuestion item={{ ...toQuestion('Draft'), attachments }} skill={module.group} files={files} /> :
+      <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
+        <section className="admin-card space-y-4">
+          <h4 className="font-extrabold">Question details</h4>
+          <TextField label="Title" maxLength={150} value={draft.name} onChange={(name) => change({ name })} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-semibold">Available to
+              <select className="admin-field" value={draft.track} disabled={busy || module.tracks.length === 1} onChange={(event) => selectTrack(event.target.value)}>
+                {moduleTracks(module).map((option) => <option key={option} value={option}>{option === 'Both' ? 'Academic and General Training' : option}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-semibold">Difficulty
+              <select className="admin-field" value={draft.difficulty} onChange={(event) => change({ difficulty: event.target.value })}>
+                {difficulties.map((option) => <option key={option}>{option}</option>)}
+              </select>
+            </label>
+          </div>
+          <details className="rounded-xl border border-slate-200 px-4 py-3 dark:border-zinc-700">
+            <summary className="cursor-pointer text-sm font-semibold">Reference and source</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {Object.entries(questionMetadataFields).map(([field, maxLength]) => <TextField key={field} label={field[0].toUpperCase() + field.slice(1)}
+                maxLength={maxLength} value={draft[field]} onChange={(value) => change({ [field]: value })} />)}
+            </div>
+            {record.id?.startsWith('imp-') && <a className="admin-button mt-3" href={`/api/question-import/${record.id}/source`}>Download original JSON</a>}
+          </details>
+        </section>
+
+        <section className="admin-card space-y-4">
+          <h4 className="font-extrabold">{reading ? 'Passage and instructions' : listening ? 'Listening material' : writing ? 'Writing task' : format.label}</h4>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {objective && <NumberField label="First question number" min={1} max={40} value={draft.details.firstNumber}
+              onChange={(firstNumber) => changeDetails({ firstNumber })} />}
+            {(reading || listening || writing) && <NumberField label="Time limit (seconds)" max={7200} value={draft.details.timeSeconds}
+              onChange={(timeSeconds) => changeDetails({ timeSeconds })} />}
+            {writing && <NumberField label="Minimum words" min={1} max={2000} value={draft.details.minWords}
+              onChange={(minWords) => changeDetails({ minWords })} />}
+            {speaking && <NumberField label={format.promptList ? 'Default response time (seconds)' : 'Response time (seconds)'}
+              min={1} max={600} value={draft.details.responseSeconds} onChange={(responseSeconds) => changeDetails({ responseSeconds })} />}
+            {module.id === 'speaking-2' && <NumberField label="Preparation time (seconds)" max={300} value={draft.details.prepSeconds}
+              onChange={(prepSeconds) => changeDetails({ prepSeconds })} />}
+            {format.choices && <label className="text-sm font-semibold">{format.choiceLabel}
+              <select className="admin-field" value={draft.details.variant || ''} onChange={(event) => changeDetails({ variant: event.target.value || undefined })}>
+                <option value="">Select a type</option>
+                {format.choices.map((choice) => <option key={choice}>{choice}</option>)}
+              </select>
+            </label>}
+            {module.id === 'letter' && <TextField label="Letter recipient" value={draft.details.recipient} maxLength={200}
+              onChange={(recipient) => changeDetails({ recipient })} />}
+          </div>
+          {module.id === 'speaking-3' && <label className="block text-sm font-semibold">Related Part 2 cue card
+            <select className="admin-field" value={draft.details.relatedCueId || ''} onChange={(event) => {
+              const cue = cueCards.find((entry) => entry.id === event.target.value);
+              changeDetails({ relatedCueId: cue?.id, relatedCueTitle: cue?.name });
+            }}>
+              <option value="">{cueCards.length ? 'None selected' : 'No published cue cards in this track'}</option>
+              {draft.details.relatedCueId && !cueCards.some((cue) => cue.id === draft.details.relatedCueId) &&
+                <option value={draft.details.relatedCueId}>{draft.details.relatedCueTitle || 'Previously linked cue card'}</option>}
+              {cueCards.map((cue) => <option key={cue.id} value={cue.id}>{cue.name}</option>)}
+            </select>
+          </label>}
+          <TextField label={format.prompt} rows={writing ? 5 : 3} maxLength={12000} value={draft.body}
+            onChange={(body) => change({ body })} />
+          {(reading || listening || module.id === 'diagram') && <TextField label={materialLabel} rows={reading ? 12 : 6}
+            maxLength={30000} value={draft.material} onChange={(material) => change({ material })} />}
+          {(module.id === 'letter' || module.id === 'speaking-2') && <TextField
+            label={module.id === 'letter' ? 'Points to cover (one per line)' : 'Cue points (one per line)'}
+            rows={4} maxLength={6000} value={points} onChange={setPoints} />}
+        </section>
+
+        <section className="admin-card space-y-3">
+          <h4 className="font-extrabold">{listening ? 'Recording and visuals' : speaking ? 'Examiner media' : 'Task attachments'}</h4>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-semibold">Add from question storage
+              <select className="admin-field" value="" disabled={busy || draft.attachmentIds.length >= maxQuestionAttachments}
+                onChange={(event) => { if (event.target.value) attach(event.target.value); }}>
+                <option value="">{availableFiles.length ? 'Select a file' : 'No files available in this module and track'}</option>
+                {availableFiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </select>
+            </label>
+            <label className="min-w-0 text-sm font-semibold">Upload attachment
+              <input className="admin-field" type="file" accept={supportedMedia} disabled={busy || draft.attachmentIds.length >= maxQuestionAttachments} onChange={upload} />
+            </label>
+          </div>
+          {attachments.map((file) => <div key={file.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-sm dark:bg-zinc-800">
+            <span className="min-w-0 truncate">{file.name}</span>
+            <button type="button" className="admin-button shrink-0" aria-label={`Detach ${file.name}`} disabled={busy}
+              onClick={() => detach([file.id])}><Trash2 size={15} /></button>
+          </div>)}
+          {listening && <AttachmentSelect label="Main recording" value={draft.details.audioId} files={recordings} emptyLabel="Use the first recording"
+            onChange={(audioId) => changeDetails({ audioId })} />}
+        </section>
+
+        {objective && <QuestionGroupsEditor groups={groups} firstNumber={draft.details.firstNumber} defaultType={format.defaultType}
+          skill={module.group} attachments={attachments} onChange={setGroups} />}
+        {format.promptList && <section className="admin-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-extrabold">{module.id === 'speaking-3' ? 'Follow-up questions' : 'Interview questions'}</h4>
+            <button type="button" className="admin-button" disabled={prompts.length >= maxSpeakingPrompts}
+              onClick={() => setPrompts([...prompts, newPrompt()])}><Plus size={15} /> Add prompt</button>
+          </div>
+          {prompts.map((prompt, index) => {
+            const update = (fields) => setPrompts(prompts.map((entry, position) => position === index ? { ...entry, ...fields } : entry));
+            return <fieldset key={prompt.editorId} className="min-w-0 space-y-3 rounded-xl border border-slate-200 p-3 sm:p-4 dark:border-zinc-700">
+              <legend className="px-2 font-bold">Prompt {index + 1}</legend>
+              <div className="flex justify-end">
+                <OrderButtons label={`prompt ${index + 1}`} index={index} length={prompts.length}
+                  onMove={(direction) => setPrompts(moveEntry(prompts, index, direction))}
+                  onRemove={() => setPrompts(prompts.filter((_, position) => position !== index))} />
+              </div>
+              <TextField label="Spoken question" rows={2} maxLength={1500} value={prompt.text} onChange={(text) => update({ text })} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <AttachmentSelect label="Examiner clip" files={recordings} value={prompt.mediaId} onChange={(mediaId) => update({ mediaId })} />
+                <NumberField label="Response time override (seconds)" min={1} max={600} value={prompt.seconds} onChange={(seconds) => update({ seconds })} />
+              </div>
+              <TextField label="Prompt transcript (optional)" rows={2} maxLength={3000} value={prompt.transcript}
+                onChange={(transcript) => update({ transcript })} />
+            </fieldset>;
+          })}
+        </section>}
+        <details className="admin-card">
+          <summary className="cursor-pointer font-bold">{objective ? 'Answer explanation' : 'Sample answer'}</summary>
+          <div className="mt-3"><TextField label={objective ? 'Explanation (optional)' : 'Sample answer (optional)'} rows={4} maxLength={12000}
+            value={draft.answer} onChange={(answer) => change({ answer })} /></div>
+        </details>
+        {error && <p role="alert" className="rounded-xl bg-rose-100 px-4 py-3 text-sm font-semibold text-rose-800">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="admin-primary" disabled={busy} onClick={() => requestSave('Published')}>
+            {record.status === 'Published' ? 'Update published question' : 'Publish question'}
+          </button>
+          <button type="button" className="admin-button" disabled={busy} onClick={() => requestSave('Draft')}>
+            {record.status === 'Published' ? 'Move to draft' : 'Save draft'}
+          </button>
+          <button type="button" className="admin-button" disabled={busy} onClick={onClose}>Cancel</button>
+        </div>
+      </form>}
     {confirmation && <AccountConfirmationDialog
       title={confirmation.status === 'Published' ? 'Publish this question?' : 'Move this question to draft?'}
       confirmLabel={confirmation.status === 'Published' ? 'Publish' : 'Move to draft'}
       description={confirmation.status === 'Published' ? 'This question will appear in student practice.' : 'This question will be hidden from students.'}
       onCancel={() => setConfirmation(null)} onConfirm={() => save(confirmation)} />}
-  </form>;
-}
-
-function ExerciseEditor({ item, index, types, onChange, onRemove }) {
-  const short = item.type === 'short';
-  const fixedOptions = exerciseTypes[item.type].options;
-  const multi = item.type === 'multiple';
-
-  function changeType(type) {
-    const customOptions = ['single', 'multiple', 'matching'].includes(type);
-    onChange({ type, options: customOptions ? ['', '', '', ''] : [], answers: [] });
-  }
-
-  function updateChoice(position, value) {
-    const previous = item.options[position];
-    const options = item.options.map((choice, option) => position === option ? value : choice);
-    onChange({ options, answers: item.answers.map((answer) => answer === previous ? value : answer) });
-  }
-
-  function removeChoice(position) {
-    onChange({
-      options: item.options.filter((_, option) => option !== position),
-      answers: item.answers.filter((answer) => answer !== item.options[position]),
-    });
-  }
-
-  function selectAnswer(option, checked) {
-    const answers = multi ? checked ? [...item.answers, option] : item.answers.filter((answer) => answer !== option) : [option];
-    onChange({ answers });
-  }
-
-  return <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3 sm:p-4 dark:border-zinc-700">
-    <legend className="px-2 font-bold">Item {index + 1}</legend>
-    <div className="flex flex-wrap items-end gap-2">
-      <label className="min-w-48 flex-1 font-semibold">Question type
-        <select className="admin-field" value={item.type} onChange={(event) => changeType(event.target.value)}>
-          {types.map((type) => <option key={type} value={type}>{exerciseTypes[type].name}</option>)}
-        </select>
-      </label>
-      <button type="button" className="admin-button" aria-label={`Remove item ${index + 1}`} onClick={onRemove}><Trash2 size={16} /></button>
-    </div>
-    <label className="block font-semibold">Question text
-      <textarea className="admin-field" value={item.prompt} maxLength={1500} rows={2}
-        onChange={(event) => onChange({ prompt: event.target.value })} />
-    </label>
-    {short ? <label className="block font-semibold">Accepted answers (one per line)
-      <textarea className="admin-field" rows={2} maxLength={4200} value={item.answers.join('\n')}
-        onChange={(event) => onChange({ answers: event.target.value.split('\n') })} />
-    </label> : <div className="grid gap-2">
-      <span className="font-semibold">{multi ? 'Select all correct choices' : 'Select the correct choice'}</span>
-      {exerciseOptions(item).map((option, position) => <div key={position} className="flex items-center gap-2">
-        <input type={multi ? 'checkbox' : 'radio'} name={`correct-${item.editorId}`}
-          aria-label={`Mark ${fixedOptions ? option : `choice ${position + 1}`} correct`}
-          disabled={!option.trim()} checked={Boolean(option && item.answers.includes(option))}
-          onChange={(event) => selectAnswer(option, event.target.checked)} />
-        {fixedOptions ? <span>{option}</span> : <>
-          <input className="admin-field" aria-label={`Choice ${position + 1}`} maxLength={350} value={option}
-            onChange={(event) => updateChoice(position, event.target.value)} />
-          <button type="button" className="admin-button" disabled={item.options.length <= 2}
-            aria-label={`Remove choice ${position + 1}`} onClick={() => removeChoice(position)}><Trash2 size={15} /></button>
-        </>}
-      </div>)}
-      {!fixedOptions && <button type="button" className="admin-button justify-self-start" disabled={item.options.length >= 12}
-        onClick={() => onChange({ options: [...item.options, ''] })}><Plus size={15} /> Add choice</button>}
-    </div>}
-  </fieldset>;
+  </section>;
 }
