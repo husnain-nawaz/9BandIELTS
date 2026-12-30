@@ -14,6 +14,6 @@ app.use((req, res, next) => {
   next();
 });
 app.use('/api', createApi());
-app.use(express.static(dist));
+app.use(express.static(dist, { redirect: false }));
 app.get('/{*path}', (req, res) => res.sendFile(path.join(dist, 'index.html')));
 app.listen(Number(process.env.PORT || 3000), () => console.log('9BandIELTS server ready'));

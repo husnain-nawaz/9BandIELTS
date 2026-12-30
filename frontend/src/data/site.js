@@ -77,10 +77,9 @@ export function useSiteState() {
       revisions.current = { study: study.revision, preferences: preferences.revision };
       setState({ ...data, site, study, preferences, ready: true });
       if (!data.study && data.status.all && study !== emptyStudy) queueSave('study', study);
-    }).catch((reason) => {
+    }).catch(() => {
       if (!active) return;
-      setState((previous) => ({ ...previous, ready: true }));
-      setError(reason.message);
+      setState((previous) => ({ ...previous, ready: true, offline: true }));
     });
     return () => { active = false; };
   }, []);
