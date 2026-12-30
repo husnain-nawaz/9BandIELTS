@@ -1,0 +1,32 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Brand } from '../../frontend/src/components/SiteLayout';
+import { request } from '../../frontend/src/data/site';
+
+export default function AdminAccess() {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function login(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await request('login', 'POST', { password: event.currentTarget.elements.password.value });
+      window.location.reload();
+    } catch (reason) {
+      setError(reason.message);
+      setBusy(false);
+    }
+  }
+  return <main className="grid min-h-dvh place-items-center bg-theme-accent-soft p-5">
+    <form onSubmit={login} className="admin-card w-full max-w-md space-y-5">
+      <Brand />
+      <h1 className="text-2xl font-bold">ApexPanel sign in</h1>
+      <label>Admin password<input type="password" className="admin-field" required name="password" autoComplete="current-password" /></label>
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      <div className="flex items-center justify-between">
+        <button disabled={busy} className="admin-primary">Sign in</button>
+        <Link to="/" className="text-sm font-semibold">Back to website</Link>
+      </div>
+    </form>
+  </main>;
+}

@@ -1,8 +1,9 @@
-import { useDemo, activeRecords } from '../../frontend/src/data/demo';
+import { useSite, activeRecords, localPreview } from '../../frontend/src/data/site';
+import ImportPreview from './ImportPreview';
 import { PAGE_LINKS } from '../navigation';
 
 export function Activity() {
-  const { activity } = useDemo();
+  const { activity } = useSite();
   return <section className="admin-card">
     <h2 className="mb-3 text-base font-bold">Recent activity</h2>
     {!activity.length && <p>Changes made here will appear in this list.</p>}
@@ -15,7 +16,7 @@ export function Activity() {
 }
 
 export default function Overview({ onSelectView }) {
-  const { records } = useDemo();
+  const { records } = useSite();
   const shortcuts = PAGE_LINKS.filter(({ view }) => ['questions', 'users', 'pages', 'blog', 'support', 'promotions'].includes(view));
   return <div className="space-y-5">
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -26,12 +27,13 @@ export default function Overview({ onSelectView }) {
         <strong className="mt-1 block text-2xl">{activeRecords(records, view).length}</strong>
       </button>)}
     </div>
+    {!localPreview && <ImportPreview />}
     <Activity />
   </div>;
 }
 
 export function Recovery({ onSelectView }) {
-  const { records } = useDemo();
+  const { records } = useSite();
   const groups = PAGE_LINKS.filter(({ view }) => records[view]?.some((row) => row.deleted));
   return <section className="admin-card space-y-4">
     <p>Open a section’s recycle bin to restore archived records.</p>

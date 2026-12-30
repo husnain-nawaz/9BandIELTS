@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bell, Globe, GraduationCap, Menu, Moon, Sun } from 'lucide-react';
+import { Bell, Globe, GraduationCap, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { Brand } from '../frontend/src/components/SiteLayout';
-import { useLocalState } from '../frontend/src/data/demo';
-import { APEX_PANEL_STORAGE } from '../frontend/src/utils/apexPanelStorage';
+import { localPreview, request, useSite } from '../frontend/src/data/site';
+import AdminAccess from './components/AdminAccess';
 import { PAGE_LINKS } from './navigation';
 import { recordTypes } from './recordTypes';
 import { ApexPanelPageHeading, ApexPanelPagePins } from './components/ApexPanelPagePin';
@@ -29,10 +29,23 @@ function Workspace({ view, onSelectView }) {
 }
 
 export default function ApexPanel() {
+  const { admin } = useSite();
+  return admin ? <WorkspaceLayout /> : <AdminAccess />;
+}
+
+function WorkspaceLayout() {
   const [params, setParams] = useSearchParams();
   const current = PAGE_LINKS.find(({ view }) => view === params.get('view')) || PAGE_LINKS[0];
-  const [collapsed, setCollapsed] = useLocalState(APEX_PANEL_STORAGE.sidebarCollapsed, false);
-  const [darkMode, setDarkMode] = useLocalState(APEX_PANEL_STORAGE.darkMode, false);
+  const { preferences: { collapsed, darkMode }, updatePreferences, status, setError } = useSite();
+  const setCollapsed = (change) => updatePreferences({ collapsed: change(collapsed) });
+  async function logout() {
+    try {
+      await request('logout', 'POST');
+      window.location.reload();
+    } catch (error) {
+      setError(error.message);
+    }
+  }
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const mobileTriggerRef = useRef(null);
@@ -47,7 +60,7 @@ export default function ApexPanel() {
     setParams(view === 'overview' ? {} : { view });
   }
 
-  return <ApexPanelPagePins accountId="demo" activePage={{ id: current.view, label: current.label }}>
+  return <ApexPanelPagePins activePage={{ id: current.view, label: current.label }}>
     <div className={darkMode ? 'dark' : ''}>
       <div className="apex min-h-dvh bg-slate-50 text-sm text-slate-900 dark:bg-zinc-950 dark:text-slate-100">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 lg:px-6 dark:border-zinc-800 dark:bg-zinc-900">
@@ -60,9 +73,10 @@ export default function ApexPanel() {
             <DashboardToolbarAction label="Website" to="/"><Globe size={17} /></DashboardToolbarAction>
             <DashboardToolbarAction label="Student dashboard" to="/dashboard"><GraduationCap size={17} /></DashboardToolbarAction>
             <DashboardToolbarAction label="Activity" onClick={() => activity.current.showModal()}><Bell size={17} /></DashboardToolbarAction>
-            <DashboardToolbarAction label={darkMode ? 'Light mode' : 'Dark mode'} onClick={() => setDarkMode(!darkMode)}>
+            <DashboardToolbarAction label={darkMode ? 'Light mode' : 'Dark mode'} onClick={() => updatePreferences({ darkMode: !darkMode })}>
               {darkMode ? <Sun size={17} /> : <Moon size={17} />}
             </DashboardToolbarAction>
+            {!localPreview && <DashboardToolbarAction label="Sign out" onClick={logout}><LogOut size={17} /></DashboardToolbarAction>}
           </div>
         </header>
         <div className="flex min-h-[calc(100dvh-4rem)]">
@@ -71,7 +85,10 @@ export default function ApexPanel() {
           <main className="mx-auto min-w-0 max-w-7xl flex-1 space-y-5 p-4 sm:p-7">
             <div>
               <ApexPanelPageHeading className="text-2xl font-extrabold tracking-tight">{current.label}</ApexPanelPageHeading>
-              <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">9BandIELTS ApexPanel · Local demo</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">9BandIELTS ApexPanel{localPreview && ' · Local preview'}</p>
+              {!localPreview && !status.all && <p role="alert" className="mt-2 text-rose-600">Website database unavailable. Check the _all connection.</p>}
+              {!localPreview && !status.questions && <p role="alert" className="mt-2 text-rose-600">Question bank unavailable. Check the _QB connection.</p>}
+              {!localPreview && !status.storage && <p role="alert" className="mt-2 text-rose-600">Media storage unavailable.</p>}
             </div>
             <Suspense fallback={<p role="status">Loading editor…</p>}>
               <Workspace key={current.view} view={current.view} onSelectView={selectView} />

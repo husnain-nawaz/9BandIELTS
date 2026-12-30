@@ -1,4 +1,4 @@
-import { tracks } from '../frontend/src/data/ielts';
+import { tracks } from '../frontend/src/data/ielts.js';
 
 const publish = ['Draft', 'Published'];
 const enabled = ['Active', 'Paused'];

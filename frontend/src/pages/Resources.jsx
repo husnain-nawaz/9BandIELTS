@@ -1,11 +1,11 @@
 import { lazy, Suspense, useState } from 'react';
-import { published, useDemo } from '../data/demo';
+import { published, useSite } from '../data/site';
 import { ModuleLinks } from './Modules';
 
 const PublishedBlocks = lazy(() => import('../../../ApexPanel/plugins/puck/PublishedBlocks'));
 
 export function Resources() {
-  const { records } = useDemo();
+  const { records } = useSite();
   return <section className="wrap inner-page">
     <h1 className="mb-6">Study tools</h1>
     <ModuleLinks skill="tools" />
@@ -29,25 +29,25 @@ export function Resources() {
 }
 
 export function Support() {
-  const { saveRecord } = useDemo();
+  const { sendMessage, busy } = useSite();
   const [saved, setSaved] = useState(false);
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const { inbox, ...fields } = Object.fromEntries(new FormData(event.currentTarget));
-    saveRecord(inbox, { ...fields, id: crypto.randomUUID(), status: 'Open' }, `New message · ${fields.name}`);
-    event.currentTarget.reset();
+    const form = event.currentTarget;
+    if (!await sendMessage(inbox, fields)) return;
+    form.reset();
     setSaved(true);
   }
   return <section className="wrap inner-page">
     <h1 className="mb-6">Contact 9BandIELTS</h1>
     <form className="work-card max-w-xl" onSubmit={submit} onChange={() => setSaved(false)}>
-      <p>This demo saves messages in the ApexPanel inbox on this browser.</p>
       <label>Topic<select className="field" name="inbox"><option value="support">Study support</option><option value="contact-us">General enquiry</option></select></label>
       <label>Subject<input className="field" name="name" required maxLength="100" /></label>
       <label>Email<input className="field" type="email" name="email" placeholder="learner@example.com" required /></label>
       <label>Message<textarea className="field" name="body" required maxLength="2500" rows="4" /></label>
-      <button className="primary">Save demo message</button>
-      {saved && <p role="status">Message saved in ApexPanel.</p>}
+      <button className="primary" disabled={busy}>Send message</button>
+      {saved && <p role="status">Message sent.</p>}
     </form>
   </section>;
 }

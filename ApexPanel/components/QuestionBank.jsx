@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
-import { useDemo, activeRecords } from '../../frontend/src/data/demo';
+import { useSite, activeRecords } from '../../frontend/src/data/site';
 import { moduleGroups, modulesFor } from '../../frontend/src/data/modules';
 import { TrackSwitcher } from '../../frontend/src/pages/LandingPage';
 import RecordsPanel from './RecordsPanel';
 
 export default function QuestionBank() {
-  const { records, study } = useDemo();
+  const { records, study } = useSite();
   const [group, setGroup] = useState('listening');
   const [selection, setSelection] = useState('');
   const options = modulesFor(group, study.track);

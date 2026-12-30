@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronDown, LayoutDashboard, Menu, X } from 'lucide-react';
 import PracticeMenu from './PracticeMenu';
-import { published, useDemo } from '../data/demo';
+import { published, useSite } from '../data/site';
 
 export function Brand() {
   return <Link to="/" className="brand" aria-label="9BandIELTS home">
@@ -12,7 +12,7 @@ export function Brand() {
 }
 
 function Header() {
-  const { records } = useDemo();
+  const { records } = useSite();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const header = useRef(null);
@@ -60,7 +60,7 @@ function Header() {
 }
 
 export default function SiteLayout() {
-  const { site } = useDemo();
+  const { site } = useSite();
   const location = useLocation();
   useEffect(() => {
     document.title = site.seoTitle;

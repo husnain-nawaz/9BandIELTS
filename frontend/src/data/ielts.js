@@ -70,6 +70,6 @@ export const skills = [
 export const faq = [
   { question: 'Which IELTS track should I choose?', answer: 'Academic is often used for higher education and professional registration. General Training is often used for work and migration. Check which track your institution or programme requires.' },
   { question: 'How do I start a practice session?', answer: 'Choose your track, open a skill and start the timer. Follow the study steps with your own materials. You can take notes and mark the session complete when you finish.' },
-  { question: 'Where is my progress saved?', answer: 'This preview keeps your target band, notes and completed sessions in this browser on this device. Each track has its own progress.' },
+  { question: 'Where is my progress saved?', answer: 'Your target band, notes and completed sessions are linked to this browser. Each track has its own progress.' },
   { question: 'Will I receive an IELTS band score?', answer: 'The band on your dashboard is your personal target. This preview offers self-guided study and tracks completed sessions.' },
 ];

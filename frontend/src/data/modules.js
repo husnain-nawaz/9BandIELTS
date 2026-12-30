@@ -1,5 +1,5 @@
 import { Library } from 'lucide-react';
-import { skills } from './ielts';
+import { skills } from './ielts.js';
 
 export const moduleGroups = [...skills, { id: 'tools', name: 'Study tools', Icon: Library }];
 

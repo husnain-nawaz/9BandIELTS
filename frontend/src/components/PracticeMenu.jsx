@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { matchingModules } from '../data/modules';
-import { useDemo } from '../data/demo';
+import { useSite } from '../data/site';
 import { TrackSwitcher } from '../pages/LandingPage';
 
 export default function PracticeMenu() {
-  const { study } = useDemo();
+  const { study } = useSite();
   const [query, setQuery] = useState('');
   const groups = matchingModules(study.track, query);
 

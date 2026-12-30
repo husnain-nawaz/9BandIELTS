@@ -1,47 +1,20 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { Pin } from 'lucide-react';
-import { APEX_PANEL_STORAGE } from '../../frontend/src/utils/apexPanelStorage';
+import { useSite } from '../../frontend/src/data/site';
 
 const PagePinsContext = createContext(null);
 const EMPTY_PINS = [];
 
-function readPins(storageKey) {
-  if (!storageKey) return EMPTY_PINS;
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(storageKey));
-    return Array.isArray(saved) ? [...new Set(saved.filter((id) => typeof id === 'string'))] : EMPTY_PINS;
-  } catch {
-    return EMPTY_PINS;
-  }
-}
-
-export function ApexPanelPagePins({ accountId, activePage, children }) {
-  const storageKey = accountId == null ? null : `${APEX_PANEL_STORAGE.sidebarPins}:${accountId}`;
-  const [pins, setPins] = useState(() => readPins(storageKey));
+export function ApexPanelPagePins({ activePage, children }) {
+  const { preferences: { pins }, updatePreferences } = useSite();
   const [status, setStatus] = useState('');
-
-  useEffect(() => {
-    if (!storageKey) return;
-    function syncPins(event) {
-      if (event.key === storageKey || event.key === null) setPins(readPins(storageKey));
-    }
-    window.addEventListener('storage', syncPins);
-    return () => window.removeEventListener('storage', syncPins);
-  }, [storageKey]);
 
   function toggleActivePage() {
     const { id, label } = activePage;
     const wasPinned = pins.includes(id);
     const next = wasPinned ? pins.filter((pin) => pin !== id) : [id, ...pins];
-    setPins(next);
+    updatePreferences({ pins: next });
     setStatus(`${wasPinned ? 'Unpinned' : 'Pinned'} ${label}.`);
-    if (storageKey) {
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // Keep pins usable in this tab when browser storage is unavailable.
-      }
-    }
   }
 
   return <PagePinsContext.Provider value={{ pins, activePage, toggleActivePage }}>

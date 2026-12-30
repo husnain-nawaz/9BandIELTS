@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Puck } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
-import { activeRecords, useDemo } from '../../../frontend/src/data/demo';
+import { activeRecords, useSite } from '../../../frontend/src/data/site';
 import { config } from './blocks';
 
 export default function PuckEditorPanel({ onSelectView }) {
-  const { records, saveRecord } = useDemo();
+  const { records, saveRecord } = useSite();
   const [selected, setSelected] = useState('');
   const [saved, setSaved] = useState(false);
   const options = ['pages', 'blog'].flatMap((key) => activeRecords(records, key).map((page) => ({ key, page })));
@@ -17,15 +17,15 @@ export default function PuckEditorPanel({ onSelectView }) {
         {options.map((item) => <option key={item.page.id} value={item.page.id}>{item.page.name}</option>)}
       </select>
     </label>
-    {saved && <p role="status">Published in Resources on this browser.</p>}
+    {saved && <p role="status">Published in Resources.</p>}
     <div className="overflow-auto rounded-xl bg-white text-slate-900">
       <Puck key={page.id} config={config}
         data={{ ...page.blocks, content: page.blocks?.content || [], root: { props: { title: page.name } } }}
         headerTitle={page.name} iframe={{ enabled: false }} onChange={() => setSaved(false)}
-        onPublish={(blocks) => {
+        onPublish={async (blocks) => {
           const name = blocks.root.props.title?.trim() || page.name;
-          saveRecord(key, { ...page, name, blocks, status: 'Published' }, `Published · ${name}`);
-          setSaved(true);
+          const success = await saveRecord(key, { ...page, name, blocks, status: 'Published' }, `Published · ${name}`);
+          setSaved(success);
         }} />
     </div>
   </div>;

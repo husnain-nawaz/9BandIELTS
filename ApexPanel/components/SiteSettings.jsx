@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useDemo } from '../../frontend/src/data/demo';
+import { useSite } from '../../frontend/src/data/site';
 import BrowserTabPreview from '../plugins/power-seo/BrowserTabPreview';
 
 export default function SiteSettings({ view }) {
-  const { site, setSite, log } = useDemo();
+  const { site, saveSite, busy } = useSite();
   const [form, setForm] = useState(site);
   const [saved, setSaved] = useState(false);
 
@@ -12,11 +12,9 @@ export default function SiteSettings({ view }) {
     setForm({ ...form, ...changes });
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    setSite(form);
-    log('Updated website settings');
-    setSaved(true);
+    setSaved(await saveSite(form));
   }
 
   return <form className="admin-card max-w-2xl space-y-5" onSubmit={submit}>
@@ -46,7 +44,7 @@ export default function SiteSettings({ view }) {
         <option>Off</option><option>Writing</option><option>Speaking</option><option>Writing and Speaking</option>
       </select></label>
     </>}
-    <button className="admin-primary">Save changes</button>
-    {saved && <p role="status">Saved in this browser.</p>}
+    <button disabled={busy} className="admin-primary">Save changes</button>
+    {saved && <p role="status">Changes saved.</p>}
   </form>;
 }

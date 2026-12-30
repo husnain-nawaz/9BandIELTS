@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Pause, Play, RotateCcw } from 'lucide-react';
-import { published, useDemo } from '../data/demo';
+import { published, useSite } from '../data/site';
 import { skills } from '../data/ielts';
 import { PracticeSection, TrackSwitcher } from './LandingPage';
 import { ModuleLinks } from './Modules';
 
 function TargetBand() {
-  const { study, updateStudy } = useDemo();
+  const { study, updateStudy } = useSite();
   return <label className="target-band">Target band
     <select value={study.band} onChange={(event) => updateStudy({ band: event.target.value })}>
       {Array.from({ length: 17 }, (_, index) => (1 + index / 2).toFixed(1)).map((band) =>
@@ -17,7 +17,7 @@ function TargetBand() {
 }
 
 export function StudyPlan({ dashboard = false }) {
-  const { records, study } = useDemo();
+  const { records, study } = useSite();
   const completed = skills.filter(({ id }) => study[study.track]?.[id]?.done).length;
   return <>
     <section className="wrap inner-page">
@@ -73,7 +73,7 @@ function Timer({ minutes }) {
 
 export function Practice() {
   const { skill } = useParams();
-  const { study, updateSession } = useDemo();
+  const { study, updateSession } = useSite();
   const selected = skills.find(({ id }) => id === skill);
   if (!selected) return <Navigate replace to="/#practice" />;
   const session = study[study.track]?.[skill] || {};

@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarDays, GraduationCap, Mic, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useDemo } from '../../data/demo';
+import { useSite } from '../../data/site';
 
 function StudentPortrait({ band }) {
   return <div className="portrait" aria-hidden="true">
@@ -26,7 +26,7 @@ function StudentPortrait({ band }) {
 }
 
 export default function HeroSection() {
-  const { site, study } = useDemo();
+  const { site, study } = useSite();
   return <section className="hero">
     <div className="wrap hero-inner">
       <div className="hero-copy">

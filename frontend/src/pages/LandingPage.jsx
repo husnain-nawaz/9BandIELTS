@@ -2,11 +2,11 @@ import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import HeroSection from '../components/landing/HeroSection';
 import FaqAccordionBlock from '../../../ApexPanel/plugins/puck/FaqAccordionBlock';
-import { useDemo } from '../data/demo';
+import { useSite } from '../data/site';
 import { faq, skills, tracks } from '../data/ielts';
 
 export function TrackSwitcher() {
-  const { study, updateStudy } = useDemo();
+  const { study, updateStudy } = useSite();
   return <div role="group" aria-label="IELTS track" className="track-switch">
     {tracks.map((track) => <button key={track} aria-pressed={study.track === track}
       onClick={() => updateStudy({ track })}>{track}</button>)}
@@ -14,7 +14,7 @@ export function TrackSwitcher() {
 }
 
 export function PracticeSection({ showTrack = true }) {
-  const { study } = useDemo();
+  const { study } = useSite();
   return <section className="wrap practice-section" id="practice">
     <div className="section-header">
       <h2>Practise by skill</h2>

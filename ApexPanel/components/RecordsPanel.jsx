@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { useDemo, activeRecords } from '../../frontend/src/data/demo';
+import { useSite, activeRecords } from '../../frontend/src/data/site';
 import { recordTypes } from '../recordTypes';
 import AccountConfirmationDialog from './AccountConfirmationDialog';
 import { TablePagination, TableViewport } from './PaginatedTable';
@@ -9,7 +9,7 @@ import PermanentDeleteButton from './recycle-bin/PermanentDeleteButton';
 import RecordEditor from './RecordEditor';
 
 export default function RecordsPanel({ view, moduleId }) {
-  const { records, saveRecord, setRecords, log } = useDemo();
+  const { records, saveRecord, deleteRecord, busy } = useSite();
   const [draft, setDraft] = useState(null);
   const [action, setAction] = useState(null);
   const [bin, setBin] = useState(false);
@@ -27,14 +27,13 @@ export default function RecordsPanel({ view, moduleId }) {
   const items = rows.slice((current - 1) * pageSize, current * pageSize);
   const roles = activeRecords(records, 'roles');
 
-  function updateBin() {
+  async function updateBin() {
     const { row, type } = action;
     if (type === 'Delete permanently') {
-      setRecords((previous) => ({ ...previous, [view]: previous[view].filter((entry) => entry.id !== row.id) }));
-      log(`Deleted ${schema.item} · ${row.name}`);
+      await deleteRecord(view, row);
     } else {
       const restore = type === 'Restore';
-      saveRecord(view, { ...row, deleted: !restore }, `${restore ? 'Restored' : 'Archived'} ${schema.item} · ${row.name}`);
+      await saveRecord(view, { ...row, deleted: !restore }, `${restore ? 'Restored' : 'Archived'} ${schema.item} · ${row.name}`);
     }
     setAction(null);
   }
@@ -46,7 +45,7 @@ export default function RecordsPanel({ view, moduleId }) {
       <input className="admin-field min-w-36 flex-1" aria-label={`Search ${schema.item}s`} type="search"
         placeholder={`Search ${schema.item}s`} value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} />
       <RecycleBinToggle active={bin} onClick={() => { setBin(!bin); setPage(1); setSearch(''); }} />
-      {!bin && <button className="admin-primary" onClick={() => setDraft(moduleId ? { module: moduleId } : {})}>
+      {!bin && <button disabled={busy} className="admin-primary" onClick={() => setDraft(moduleId ? { module: moduleId } : {})}>
         <Plus size={16} /> Add {schema.item}
       </button>}
     </div>
