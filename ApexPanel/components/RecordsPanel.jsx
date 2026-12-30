@@ -95,18 +95,20 @@ export default function RecordsPanel({ view, questionModule, track, onQuestionTr
       <h3 className="text-lg font-extrabold">{bin ? 'Archived questions' : 'Saved questions'}</h3>
       <span className="text-sm text-slate-500 dark:text-zinc-400">{rows.length} {rows.length === 1 ? 'question' : 'questions'}</span>
     </div>}
-    <div className="flex flex-wrap items-center gap-2">
-      <input className="admin-field min-w-36 flex-1" aria-label={`Search ${schema.item}s`} type="search"
-        placeholder={`Search ${schema.item}s`} value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} />
+    <div role={questionModule ? 'group' : undefined} aria-label={questionModule ? 'Question filters' : undefined}
+      className={questionModule ? 'flex min-w-0 items-center gap-1.5 sm:gap-2 [&>button]:h-11' : 'flex flex-wrap items-center gap-2'}>
+      <input className={questionModule ? 'admin-field h-11 min-w-0 flex-1 !px-2 sm:!px-3' : 'admin-field min-w-36 flex-1'}
+        aria-label={`Search ${schema.item}s`} type="search"
+        placeholder={questionModule ? 'Search' : `Search ${schema.item}s`} value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} />
       {questionModule && <>
-        {!bin && <select className="admin-field w-auto" aria-label="Publication status" value={publication}
+        {!bin && <select className="admin-field h-11 shrink-0 !w-[4.75rem] !px-1 !text-[11px] sm:!w-auto sm:!px-3 sm:!text-sm" aria-label="Publication status" value={publication}
           onChange={(event) => { setPublication(event.target.value); setPage(1); }}>
-          <option value="">All statuses</option>
+          <option value="">Status</option>
           {schema.statuses.map((option) => <option key={option}>{option}</option>)}
         </select>}
-        <select className="admin-field w-auto" aria-label="Filter by difficulty" value={difficulty}
+        <select className="admin-field h-11 shrink-0 !w-[4.75rem] !px-1 !text-[11px] sm:!w-auto sm:!px-3 sm:!text-sm" aria-label="Filter by difficulty" value={difficulty}
           onChange={(event) => { setDifficulty(event.target.value); setPage(1); }}>
-          <option value="">All difficulties</option>
+          <option value="">Difficulty</option>
           {difficulties.map((option) => <option key={option}>{option}</option>)}
         </select>
       </>}
