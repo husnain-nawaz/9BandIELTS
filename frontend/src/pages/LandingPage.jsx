@@ -5,11 +5,11 @@ import FaqAccordionBlock from '../../../ApexPanel/plugins/puck/FaqAccordionBlock
 import { useSite } from '../data/site';
 import { faq, skills, tracks } from '../data/ielts';
 
-export function TrackSwitcher() {
+export function TrackSwitcher({ track: activeTrack, onChange } = {}) {
   const { study, updateStudy } = useSite();
   return <div role="group" aria-label="IELTS track" className="track-switch">
-    {tracks.map((track) => <button key={track} aria-pressed={study.track === track}
-      onClick={() => updateStudy({ track })}>{track}</button>)}
+    {tracks.map((track) => <button key={track} aria-pressed={(activeTrack || study.track) === track}
+      onClick={() => onChange ? onChange(track) : updateStudy({ track })}>{track}</button>)}
   </div>;
 }
 

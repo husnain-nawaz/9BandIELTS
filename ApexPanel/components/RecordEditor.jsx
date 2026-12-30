@@ -1,19 +1,16 @@
 import { useState } from 'react';
 import { activeRecords, useSite } from '../../frontend/src/data/site';
-import AccountConfirmationDialog from './AccountConfirmationDialog';
 import RolePermissionPicker from './RolePermissionPicker';
 import { recordTypes } from '../recordTypes';
 
 export default function RecordEditor({ view, record, onClose }) {
-  const { records, saveRecord, files, busy } = useSite();
+  const { records, saveRecord, busy } = useSite();
   const [permissions, setPermissions] = useState(record.permissions || []);
-  const [confirmation, setConfirmation] = useState(null);
   const [error, setError] = useState('');
   const schema = recordTypes[view];
   const roles = activeRecords(records, 'roles');
 
   async function save(item) {
-    setConfirmation(null);
     const saved = await saveRecord(view, item, `Saved ${schema.item} · ${item.name}`);
     if (saved) onClose();
   }
@@ -33,8 +30,7 @@ export default function RecordEditor({ view, record, onClose }) {
       }
       item.permissions = permissions;
     }
-    if (view === 'questions') setConfirmation({ ...item, mediaId: item.mediaId || null });
-    else save(item);
+    save(item);
   }
 
   function togglePermission(id) {
@@ -52,12 +48,6 @@ export default function RecordEditor({ view, record, onClose }) {
           : <input {...props} type={type} min={min} max={max} maxLength={500} pattern={type === 'url' ? 'https://.+' : undefined} />}
       </label>;
     })}
-    {view === 'questions' && <label>Attachment from File Manager
-      <select name="mediaId" className="admin-field" defaultValue={record.mediaId || ''}>
-        <option value="">No attachment</option>
-        {files.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}
-      </select>
-    </label>}
     {view === 'users' && <label>Role
       <select name="role" defaultValue={record.role || ''} className="admin-field">
         <option value="">Student</option>
@@ -75,8 +65,5 @@ export default function RecordEditor({ view, record, onClose }) {
       <button disabled={busy} className="admin-primary">Save {schema.item}</button>
       <button type="button" className="admin-button" onClick={onClose}>Cancel</button>
     </div>
-    {confirmation && <AccountConfirmationDialog title="Save question?" confirmLabel="Confirm save"
-      description={confirmation.status === 'Published' ? 'This item will be visible in the student practice module.' : 'This draft will only appear in ApexPanel.'}
-      onCancel={() => setConfirmation(null)} onConfirm={() => save(confirmation)} />}
   </form>;
 }

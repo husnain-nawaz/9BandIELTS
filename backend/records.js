@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { recordTypes } from '../ApexPanel/recordTypes.js';
-import { moduleGroups, modulesFor } from '../frontend/src/data/modules.js';
+import { findModule, isForTrack, questionTrack } from '../frontend/src/data/modules.js';
 import { tracks } from '../frontend/src/data/ielts.js';
+import { checkQuestion } from '../shared/questionBank.js';
 import { audit, getData, problem, transaction, writeData } from './database.js';
 import { requireAdmin } from './auth.js';
 
-const modules = new Set(tracks.flatMap((track) =>
-  moduleGroups.flatMap(({ id }) => modulesFor(id, track).map((item) => item.id))));
 const publicTypes = ['blog', 'pages', 'jobs', 'promotions', 'sidebar-banners', 'dashboard-content', 'mock-tests'];
 
 function published(item) {
@@ -24,8 +23,9 @@ function validateItem(type, item) {
   if (item.revision !== undefined && (!Number.isSafeInteger(item.revision) || item.revision < 1)) {
     throw problem(400, 'Invalid revision.');
   }
-  if (type === 'questions' && (!modules.has(item.module) || !item.body?.trim())) {
-    throw problem(400, 'Choose a module and enter the prompt.');
+  if (type === 'questions') {
+    const error = checkQuestion(item, findModule(item.module));
+    if (error) throw problem(400, error);
   }
   if (type === 'roles' && !Array.isArray(item.permissions)) throw problem(400, 'Choose role permissions.');
 }
@@ -40,8 +40,13 @@ async function readQuestions(pool, moduleId) {
 }
 
 async function writeQuestion(pool, item, message) {
-  const { revision, id, module, name, body, answer, status, deleted = false, mediaId = null } = item;
-  const payload = { id, module, name, body, answer, status, deleted, mediaId };
+  const {
+    revision, id, module, name, status, answer, material, items,
+    body = '', difficulty = 'Medium', deleted = false, mediaId = null,
+  } = item;
+  const payload = {
+    id, module, name, body, answer, status, deleted, mediaId, material, items, difficulty, track: questionTrack(item),
+  };
   return transaction(pool, async (conn) => {
     if (revision) {
       const [result] = await conn.execute(
@@ -87,8 +92,12 @@ export async function readActivity(pool) {
 
 export function registerRecords(api, all, bank) {
   api.get('/questions/:module', async (req, res) => {
-    if (!modules.has(req.params.module)) throw problem(404, 'Unknown module.');
-    res.json(await readQuestions(await bank.ensure(), req.params.module));
+    const module = findModule(req.params.module);
+    if (!module) throw problem(404, 'Unknown module.');
+    const { track } = req.query;
+    if (track !== undefined && !module.tracks.includes(track)) throw problem(400, 'Choose a track available for this module.');
+    const questions = await readQuestions(await bank.ensure(), module.id);
+    res.json(track ? questions.filter((question) => isForTrack(question, track)) : questions);
   });
 
   api.put('/records/:type', requireAdmin, async (req, res) => {

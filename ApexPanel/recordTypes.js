@@ -11,13 +11,7 @@ const inbox = {
 const content = { label: 'Title', statuses: publish, fields: [body] };
 
 export const recordTypes = {
-  questions: {
-    item: 'question', label: 'Title', statuses: publish,
-    fields: [
-      { ...body, label: 'Prompt or study material' },
-      { key: 'answer', label: 'Sample answer', type: 'textarea', optional: true },
-    ],
-  },
+  questions: { item: 'question', label: 'Title', statuses: publish },
   users: { item: 'user', label: 'Name', statuses: ['Active', 'Suspended'], fields: [email] },
   roles: { item: 'role', label: 'Role name' },
   pages: { ...content, item: 'page' },

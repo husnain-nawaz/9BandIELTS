@@ -1,5 +1,5 @@
 import { Library } from 'lucide-react';
-import { skills } from './ielts.js';
+import { skills, tracks } from './ielts.js';
 
 export const moduleGroups = [...skills, { id: 'tools', name: 'Study tools', Icon: Library }];
 
@@ -36,4 +36,25 @@ export function matchingModules(track, query) {
     ...group,
     items: modulesFor(group.id, track).filter((item) => `${group.name} ${item.name}`.toLowerCase().includes(search)),
   })).filter((group) => group.items.length);
+}
+
+export function findModule(moduleId) {
+  for (const group of moduleGroups) {
+    const available = tracks.filter((track) => modulesFor(group.id, track).some(({ id }) => id === moduleId));
+    if (available.length) {
+      const item = modulesFor(group.id, available[0]).find(({ id }) => id === moduleId);
+      return { ...item, group: group.id, skill: group.name, tracks: available };
+    }
+  }
+  return null;
+}
+
+export function questionTrack(question, module = findModule(question.module)) {
+  if (module?.tracks.length === 1) return module.tracks[0];
+  return question.track || 'Both';
+}
+
+export function isForTrack(question, track) {
+  const audience = questionTrack(question);
+  return audience === 'Both' || audience === track;
 }

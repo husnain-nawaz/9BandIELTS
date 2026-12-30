@@ -189,12 +189,13 @@ export function useSiteState() {
   }
 
   function uploadFile(file) {
+    let entry;
     return commit(async () => {
-      const entry = localPreview
+      entry = localPreview
         ? { name: file.name, id: crypto.randomUUID(), url: URL.createObjectURL(file), mime: file.type }
         : await request(`media?name=${encodeURIComponent(file.name)}`, 'POST', file);
       return (previous) => ({ files: [entry, ...previous.files] });
-    }, `Uploaded · ${file.name}`);
+    }, `Uploaded · ${file.name}`).then((saved) => saved ? entry : null);
   }
 
   function removeFile(file) {
