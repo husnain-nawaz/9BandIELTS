@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ExternalLink, FolderOpen, Upload } from 'lucide-react';
 import { useSite, activeRecords } from '../../frontend/src/data/site';
 import { findModule, isForTrack, moduleGroups, modulesFor } from '../../frontend/src/data/modules';
 import { tracks } from '../../frontend/src/data/ielts';
@@ -26,10 +26,20 @@ export default function QuestionBank() {
         {tracks.map((option) => <button key={option} type="button" aria-pressed={track === option}
           onClick={() => navigate(option, current?.tracks.includes(option) ? current.id : null)}>{option}</button>)}
       </div>
-      {current && <Link className="admin-button" target="_blank" rel="noopener noreferrer"
-        to={`/practice/${current.group}/${current.id}?${new URLSearchParams({ track })}`}>
-        Student view <ExternalLink size={15} />
-      </Link>}
+      <div className="flex flex-wrap gap-2">
+        <Link className="admin-button" to={`/apexpanel?${new URLSearchParams({ view: 'file-manager', ...(current ? { module: current.id, track } : {}) })}`}>
+          <FolderOpen size={16} /> Question storage
+        </Link>
+        <Link className="admin-button" to={`/apexpanel?${new URLSearchParams({
+          view: 'file-manager', import: '1', ...(current ? { module: current.id, track } : {}),
+        })}`}>
+          <Upload size={16} /> Import questions
+        </Link>
+        {current && <Link className="admin-button" target="_blank" rel="noopener noreferrer"
+          to={`/practice/${current.group}/${current.id}?${new URLSearchParams({ track })}`}>
+          Student view <ExternalLink size={15} />
+        </Link>}
+      </div>
     </div>
 
     {current ? <section className="space-y-4" aria-labelledby="question-module-title">

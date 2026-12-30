@@ -28,7 +28,7 @@ export default function RecordsPanel({ view, questionModule, track }) {
         (!bin && publication && row.status !== publication) || (difficulty && (row.difficulty || 'Medium') !== difficulty))) return false;
     if (Boolean(row.deleted) !== bin) return false;
     const items = questionModule ? (row.items || []).map((item) => item.prompt) : [];
-    return [row.name, row.status, row.email, row.body, row.material, ...items]
+    return [row.name, row.status, row.email, row.body, row.material, row.reference, row.source, row.book, row.category, ...items]
       .join(' ').toLowerCase().includes(search.trim().toLowerCase());
   });
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));

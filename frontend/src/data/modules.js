@@ -58,3 +58,18 @@ export function isForTrack(question, track) {
   const audience = questionTrack(question);
   return audience === 'Both' || audience === track;
 }
+
+export const questionModules = [...new Set(tracks.flatMap((track) =>
+  moduleGroups.flatMap(({ id }) => modulesFor(id, track).map((module) => module.id))))].map(findModule);
+
+export function moduleTracks(module) {
+  return module.tracks.length === 1 ? module.tracks : ['Both', ...module.tracks];
+}
+
+export function mediaFolder(module, track) {
+  return [module.id, track === 'Both' ? 'shared' : track === 'Academic' ? 'academic' : 'general'];
+}
+
+export function matchesMediaScope(file, moduleId, track) {
+  return !file.module || (file.module === moduleId && (file.track === 'Both' || file.track === track));
+}

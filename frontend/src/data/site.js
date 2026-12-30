@@ -31,13 +31,15 @@ function oldPanel() {
 
 export async function request(route, method = 'GET', body) {
   const upload = body instanceof File;
+  const multipart = body instanceof FormData;
   const response = await fetch(`/api/${route}`, {
     method, cache: 'no-store',
-    headers: { 'X-9BandIELTS': '1', 'Content-Type': upload ? 'application/octet-stream' : 'application/json' },
-    body: upload ? body : JSON.stringify(body),
+    headers: { 'X-9BandIELTS': '1', ...(multipart ? {} : { 'Content-Type': upload ? 'application/octet-stream' : 'application/json' }) },
+    body: multipart || upload ? body : JSON.stringify(body),
   });
   if (response.status === 204) return;
   if (!response.headers.get('content-type')?.includes('application/json')) {
+    if (response.status === 413) throw new Error('The upload is too large. Split the files into smaller batches.');
     throw new Error(response.status === 429 ? 'Too many requests. Please try again later.' : 'The 9BandIELTS server is unavailable.');
   }
   const result = await response.json();
@@ -188,14 +190,34 @@ export function useSiteState() {
     return commit(() => request('messages', 'POST', { inbox, ...fields }), 'Message sent');
   }
 
-  function uploadFile(file) {
+  function uploadFile(file, scope) {
     let entry;
+    const query = new URLSearchParams({ name: file.name, ...scope });
     return commit(async () => {
       entry = localPreview
-        ? { name: file.name, id: crypto.randomUUID(), url: URL.createObjectURL(file), mime: file.type }
-        : await request(`media?name=${encodeURIComponent(file.name)}`, 'POST', file);
+        ? { name: file.name, id: crypto.randomUUID(), url: URL.createObjectURL(file), mime: file.type, bytes: file.size, ...scope }
+        : await request(`media?${query}`, 'POST', file);
       return (previous) => ({ files: [entry, ...previous.files] });
     }, `Uploaded · ${file.name}`).then((saved) => saved ? entry : null);
+  }
+
+  async function importQuestions(form, scope) {
+    let result;
+    const query = new URLSearchParams(scope);
+    const saved = await commit(async () => {
+      result = await request(`question-import?${query}`, 'POST', form);
+      const newFiles = new Set(result.files.map(({ id }) => id));
+      const newQuestions = new Set(result.imported.map(({ id }) => id));
+      return (previous) => ({
+        files: [...result.files, ...previous.files.filter((file) => !newFiles.has(file.id))],
+        records: {
+          ...previous.records,
+          questions: [...result.imported, ...(previous.records.questions || []).filter((item) =>
+            !newQuestions.has(item.id))],
+        },
+      });
+    }, 'Processed question import');
+    return saved ? result : null;
   }
 
   function removeFile(file) {
@@ -208,7 +230,7 @@ export function useSiteState() {
 
   return {
     ...state, error, setError, busy, saveRecord, deleteRecord, saveSite, sendMessage, updateStudy, updateSession,
-    updatePreferences, uploadFile, removeFile,
+    updatePreferences, uploadFile, importQuestions, removeFile,
   };
 }
 

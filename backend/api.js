@@ -2,6 +2,7 @@ import express from 'express';
 import { registerAuth, requireAdmin } from './auth.js';
 import { openDatabase } from './database.js';
 import { registerMedia, prepareStorage } from './media.js';
+import { registerQuestionImport } from './questionImport.js';
 import { readActivity, readBank, readSite, registerRecords } from './records.js';
 
 export function createApi() {
@@ -51,6 +52,7 @@ export function createApi() {
   });
   registerRecords(api, all, bank);
   registerMedia(api, bank, requireAdmin);
+  registerQuestionImport(api, bank);
   api.use((req, res) => res.status(404).json({ error: 'Unknown API route.' }));
   api.use((error, req, res, next) => {
     if (res.headersSent) return next(error);

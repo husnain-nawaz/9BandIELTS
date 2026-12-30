@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { recordTypes } from '../ApexPanel/recordTypes.js';
-import { findModule, isForTrack, questionTrack } from '../frontend/src/data/modules.js';
+import { findModule, isForTrack, matchesMediaScope, questionTrack } from '../frontend/src/data/modules.js';
 import { tracks } from '../frontend/src/data/ielts.js';
-import { checkQuestion } from '../shared/questionBank.js';
+import { checkQuestion, questionMetadataFields } from '../shared/questionBank.js';
 import { audit, getData, problem, transaction, writeData } from './database.js';
 import { requireAdmin } from './auth.js';
 
@@ -31,33 +31,70 @@ function validateItem(type, item) {
 }
 
 async function readQuestions(pool, moduleId) {
+  const params = moduleId ? [moduleId] : [];
   const [rows] = await pool.execute(`SELECT q.payload, q.revision, m.mime, m.filename
     FROM ielts_questions q LEFT JOIN ielts_media m ON q.media_id=m.id
-    ${moduleId ? 'WHERE q.module_id=?' : ''} ORDER BY q.updated DESC`, moduleId ? [moduleId] : []);
+    ${moduleId ? 'WHERE q.module_id=?' : ''} ORDER BY q.updated DESC`, params);
+  const [mediaRows] = await pool.execute(`SELECT a.question_id, m.id, m.filename AS name, m.mime
+    FROM ielts_question_attachments a
+    JOIN ielts_questions q ON q.id=a.question_id JOIN ielts_media m ON m.id=a.media_id
+    ${moduleId ? 'WHERE q.module_id=?' : ''} ORDER BY a.position`, params);
+  const attachments = new Map();
+  for (const { question_id, ...file } of mediaRows) {
+    if (!attachments.has(question_id)) attachments.set(question_id, []);
+    attachments.get(question_id).push(file);
+  }
   return rows.map((row) => ({
     ...JSON.parse(row.payload), revision: row.revision, mediaType: row.mime, mediaName: row.filename,
+  })).map((row) => ({
+    ...row, attachments: attachments.get(row.id) || (row.mediaId ? [{ id: row.mediaId, mime: row.mediaType, name: row.mediaName }] : []),
   })).filter((row) => !moduleId || published(row));
 }
 
-async function writeQuestion(pool, item, message) {
+export function questionPayload(item) {
   const {
-    revision, id, module, name, status, answer, material, items,
-    body = '', difficulty = 'Medium', deleted = false, mediaId = null,
+    id, module, name, status, answer, material, items,
+    body = '', difficulty = 'Medium', deleted = false,
   } = item;
-  const payload = {
+  const attachmentIds = [...new Set([item.mediaId, ...(item.attachmentIds || [])].filter(Boolean))];
+  const mediaId = attachmentIds[0] || null;
+  const metadata = Object.fromEntries(Object.keys(questionMetadataFields).filter((field) => item[field]).map((field) => [field, item[field]]));
+  return {
     id, module, name, body, answer, status, deleted, mediaId, material, items, difficulty, track: questionTrack(item),
+    attachmentIds, ...metadata,
   };
+}
+
+export async function addQuestionAttachments(conn, payload) {
+  if (!payload.attachmentIds.length) return;
+  await conn.query('INSERT INTO ielts_question_attachments (question_id,media_id,position) VALUES ?',
+    [payload.attachmentIds.map((mediaId, position) => [payload.id, mediaId, position])]);
+}
+
+async function writeQuestion(pool, item, message) {
+  const payload = questionPayload(item);
+  const { id, module, mediaId, attachmentIds, track } = payload;
+  const { revision } = item;
   return transaction(pool, async (conn) => {
+    if (attachmentIds.length) {
+      const [files] = await conn.query(`SELECT m.id,l.module_id AS \`module\`,l.track FROM ielts_media m
+        LEFT JOIN ielts_media_locations l ON l.media_id=m.id WHERE m.id IN (?)`, [attachmentIds]);
+      if (files.length !== attachmentIds.length || files.some((file) => !matchesMediaScope(file, module, track))) {
+        throw problem(400, 'Use attachments from this question’s module and track.');
+      }
+    }
     if (revision) {
       const [result] = await conn.execute(
         'UPDATE ielts_questions SET payload=?,media_id=?,revision=revision+1 WHERE id=? AND revision=? AND module_id=?',
         [JSON.stringify(payload), mediaId, id, revision, module]
       );
       if (!result.affectedRows) throw problem(409, 'Question changed. Reload before saving again.');
+      await conn.execute('DELETE FROM ielts_question_attachments WHERE question_id=?', [id]);
     } else {
       await conn.execute('INSERT INTO ielts_questions (id,module_id,payload,media_id) VALUES (?,?,?,?)',
         [id, module, JSON.stringify(payload), mediaId]);
     }
+    await addQuestionAttachments(conn, payload);
     await audit(conn, message);
     return { ...payload, revision: (revision || 0) + 1 };
   });
@@ -81,7 +118,8 @@ export async function readSite(pool, admin, learner) {
 
 export async function readBank(pool) {
   const questions = await readQuestions(pool);
-  const [files] = await pool.query('SELECT id,filename AS name,mime,bytes FROM ielts_media ORDER BY created DESC');
+  const [files] = await pool.query(`SELECT m.id,m.filename AS name,m.mime,m.bytes,l.module_id AS \`module\`,l.track
+    FROM ielts_media m LEFT JOIN ielts_media_locations l ON l.media_id=m.id ORDER BY m.created DESC`);
   return { questions, files };
 }
 

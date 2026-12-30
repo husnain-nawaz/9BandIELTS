@@ -7,6 +7,7 @@ import {
 export const MAIN_LINKS = [
   { view: 'overview', label: 'Overview', Icon: LayoutDashboard },
   { view: 'questions', label: 'Question Bank', Icon: BookOpen },
+  { view: 'file-manager', label: 'Question Storage', Icon: FolderOpen },
   { view: 'users', label: 'Users', Icon: Users },
   { view: 'roles', label: 'Roles', Icon: ShieldCheck },
   { view: 'pages', label: 'Pages', Icon: Files },
@@ -29,7 +30,6 @@ export const MAIN_LINKS = [
 export const SETTINGS_LINK = { view: 'settings', label: 'Settings', Icon: Settings };
 export const PLUGIN_LINKS = [
   { view: 'puck-editor', label: 'Puck Editor', Icon: SquarePen },
-  { view: 'file-manager', label: 'File Manager', Icon: FolderOpen },
   { view: 'power-seo', label: 'Power SEO', Icon: SearchCheck },
 ];
 export const PAGE_LINKS = [...MAIN_LINKS, ...PLUGIN_LINKS, SETTINGS_LINK];

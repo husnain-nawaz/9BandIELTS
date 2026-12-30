@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ArrowLeft, Eye, Plus, Trash2 } from 'lucide-react';
-import { questionTrack } from '../../frontend/src/data/modules';
+import { matchesMediaScope, questionTrack } from '../../frontend/src/data/modules';
 import { useSite } from '../../frontend/src/data/site';
 import PracticeQuestion from '../../frontend/src/components/PracticeQuestion';
-import { checkQuestion, difficulties, exerciseOptions, exerciseTypes, typesForSkill, usesExercises } from '../../shared/questionBank';
+import { checkQuestion, difficulties, exerciseOptions, exerciseTypes, maxQuestionAttachments, questionMetadataFields, typesForSkill, usesExercises } from '../../shared/questionBank';
 import { questionExample } from '../../shared/questionExamples';
 import AccountConfirmationDialog from './AccountConfirmationDialog';
 
@@ -26,7 +26,7 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
     body: record.body || '',
     material: record.material || '',
     answer: record.answer || '',
-    mediaId: record.mediaId || null,
+    attachmentIds: record.attachmentIds || (record.mediaId ? [record.mediaId] : []),
     difficulty: record.difficulty || 'Medium',
     track: record.id ? questionTrack(record, module) : module.tracks.length === 1 ? track : 'Both',
     items: editorItems(record.items || []),
@@ -35,7 +35,9 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
   const [preview, setPreview] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const types = typesForSkill(module.group);
-  const file = files.find((entry) => entry.id === draft.mediaId);
+  const availableFiles = files.filter((entry) => entry.module &&
+    matchesMediaScope(entry, module.id, draft.track) && !draft.attachmentIds.includes(entry.id));
+  const attachments = draft.attachmentIds.map((id) => files.find((entry) => entry.id === id)).filter(Boolean);
   const materialLabel = { reading: 'Reading passage', listening: 'Transcript' }[module.group];
   const mediaLabel = { listening: 'Audio or video', writing: 'Image or document', speaking: 'Audio, video or image' }[module.group] || 'Attachment';
   const trackOptions = module.tracks.length === 1 ? module.tracks : ['Both', ...module.tracks];
@@ -59,8 +61,8 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
     const added = event.target.files[0];
     event.target.value = '';
     if (!added) return;
-    const uploaded = await uploadFile(added);
-    if (uploaded) change({ mediaId: uploaded.id });
+    const uploaded = await uploadFile(added, { module: module.id, track: draft.track });
+    if (uploaded) change({ attachmentIds: [...draft.attachmentIds, uploaded.id] });
   }
 
   async function save(item) {
@@ -71,7 +73,7 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
 
   function requestSave(status) {
     const item = {
-      ...draft, status, name: draft.name.trim(),
+      ...draft, status, name: draft.name.trim(), mediaId: draft.attachmentIds[0] || null,
       items: draft.items.map(({ type, prompt, options, answers }) => ({
         type, prompt: prompt.trim(), options: options.map((value) => value.trim()).filter((value) => status === 'Draft' || value),
         answers: answers.map((value) => value.trim()).filter(Boolean),
@@ -86,7 +88,7 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
 
   if (preview) return <section className="space-y-4">
     <button type="button" className="admin-button" onClick={() => setPreview(false)}><ArrowLeft size={16} /> Back to editor</button>
-    <PracticeQuestion item={draft} skill={module.group} file={file} />
+    <PracticeQuestion item={{ ...draft, attachments }} skill={module.group} files={files} />
   </section>;
 
   return <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
@@ -114,6 +116,18 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
           </select>
         </label>
       </div>
+      <details className="rounded-xl border border-slate-200 px-4 py-3 dark:border-zinc-700">
+        <summary className="cursor-pointer font-semibold">Question reference and source</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {Object.entries(questionMetadataFields).map(([field, maxLength]) => <label key={field} className="font-semibold capitalize">
+            {field}<input className="admin-field" maxLength={maxLength} value={draft[field] || ''}
+              onChange={(event) => change({ [field]: event.target.value })} />
+          </label>)}
+        </div>
+        {record.id?.startsWith('imp-') && <a className="admin-button mt-3" href={`/api/question-import/${record.id}/source`}>
+          Download original JSON
+        </a>}
+      </details>
       <label>{module.id === 'speaking-2' ? 'Cue card' : promptLabels[module.group]}
         <textarea className="admin-field" rows={4} maxLength={12000} value={draft.body}
           onChange={(event) => change({ body: event.target.value })} />
@@ -123,16 +137,28 @@ export default function QuestionEditor({ record, module, track, onClose, onSaved
           onChange={(event) => change({ material: event.target.value })} />
       </label>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="font-semibold">{mediaLabel}
-          <select className="admin-field" value={draft.mediaId || ''} onChange={(event) => change({ mediaId: event.target.value || null })}>
-            <option value="">No attachment</option>
-            {files.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        <label className="font-semibold">Add from storage
+          <select className="admin-field" value="" disabled={draft.attachmentIds.length >= maxQuestionAttachments}
+            onChange={(event) => {
+              if (event.target.value) change({ attachmentIds: [...draft.attachmentIds, event.target.value] });
+            }}>
+            <option value="">Select a file</option>
+            {availableFiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
           </select>
         </label>
         <label className="font-semibold">Upload attachment
-          <input className="admin-field" type="file" accept={supportedMedia} disabled={busy} onChange={upload} />
+          <input className="admin-field" type="file" accept={supportedMedia}
+            disabled={busy || draft.attachmentIds.length >= maxQuestionAttachments} onChange={upload} />
         </label>
       </div>
+      {attachments.length > 0 && <div className="space-y-2">
+        <p className="font-semibold">{mediaLabel}</p>
+        {attachments.map((file) => <div key={file.id} className="flex items-center justify-between gap-2">
+          <span className="truncate">{file.name}</span>
+          <button type="button" className="admin-button" aria-label={`Detach ${file.name}`}
+            onClick={() => change({ attachmentIds: draft.attachmentIds.filter((id) => id !== file.id) })}><Trash2 size={15} /></button>
+        </div>)}
+      </div>}
       <label>{draft.items.length ? 'Explanation (optional)' : 'Sample answer (optional)'}
         <textarea className="admin-field" rows={4} maxLength={12000} value={draft.answer}
           onChange={(event) => change({ answer: event.target.value })} />

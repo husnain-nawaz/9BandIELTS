@@ -1,12 +1,14 @@
 import { useId, useState } from 'react';
 import { checkAnswer, exerciseOptions } from '../../../shared/questionBank';
 
-export default function PracticeQuestion({ item, skill, file }) {
+export default function PracticeQuestion({ item, skill, files = [] }) {
   const [responses, setResponses] = useState({});
   const [checked, setChecked] = useState(false);
   const [writing, setWriting] = useState('');
   const group = useId();
   const questions = item.items || [];
+  const attached = item.attachments?.length ? item.attachments
+    : item.mediaId ? [{ id: item.mediaId, mime: item.mediaType, name: item.mediaName }] : [];
   const correct = checked ? questions.filter((question, index) => checkAnswer(question, responses[index])).length : 0;
 
   function respond(index, value) {
@@ -21,7 +23,7 @@ export default function PracticeQuestion({ item, skill, file }) {
       <h3 className="font-bold">Reading passage</h3>
       <p className="whitespace-pre-wrap">{item.material}</p>
     </div>}
-    {item.mediaId && <Attachment item={item} file={file} />}
+    {attached.map((file) => <Attachment key={file.id} file={{ ...file, ...files.find((entry) => entry.id === file.id) }} />)}
 
     {questions.length > 0 ? <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); setChecked(true); }}>
       {questions.map((question, index) => {
@@ -66,10 +68,10 @@ export default function PracticeQuestion({ item, skill, file }) {
   </article>;
 }
 
-function Attachment({ item, file }) {
-  const url = file?.url || `/api/media/${item.mediaId}`;
-  const type = item.mediaType || file?.mime || '';
-  const name = item.mediaName || file?.name || 'Download attachment';
+function Attachment({ file }) {
+  const url = file.url || `/api/media/${file.id}`;
+  const type = file.mime || '';
+  const name = file.name || 'Download attachment';
   if (type.startsWith('audio/')) return <audio className="my-4 w-full" controls preload="metadata" src={url} />;
   if (type.startsWith('video/')) return <video className="my-4 max-h-96" controls preload="metadata" src={url} />;
   if (type.startsWith('image/')) return <img className="my-4 max-h-96" src={url} alt={name} />;

@@ -59,7 +59,7 @@ export default function ModulePractice() {
     <div className="panel-list">
       {!questions && <p role="status">{currentResult?.error || 'Loading practice items…'}</p>}
       {questions?.map((item) => <PracticeQuestion key={`${item.id}/${item.revision || 0}`} item={item} skill={skill}
-        file={files.find((file) => file.id === item.mediaId)} />)}
+        files={files} />)}
       {questions?.length === 0 && <div className="work-card">
         <h2>No practice items yet</h2>
         <p>New material for this module will appear here when published.</p>

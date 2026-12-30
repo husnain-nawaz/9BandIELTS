@@ -1,4 +1,6 @@
 export const difficulties = ['Easy', 'Medium', 'Hard'];
+export const maxQuestionAttachments = 20;
+export const questionMetadataFields = { reference: 80, source: 120, book: 120, category: 120 };
 
 export const exerciseTypes = {
   short: { name: 'Short answer' },
@@ -27,6 +29,18 @@ export function checkQuestion(question, module) {
   const tracks = module.tracks.length === 1 ? module.tracks : ['Both', ...module.tracks];
   if (question.track !== undefined && !tracks.includes(question.track)) return 'Choose a track available for this module.';
   if (question.difficulty !== undefined && !difficulties.includes(question.difficulty)) return 'Choose a difficulty.';
+  for (const [field, limit] of Object.entries(questionMetadataFields)) {
+    if (question[field] !== undefined && (typeof question[field] !== 'string' || question[field].length > limit)) {
+      return `Check the question ${field}.`;
+    }
+  }
+  const attachmentId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
+  if ((question.mediaId != null && !attachmentId(question.mediaId)) ||
+      (question.attachmentIds !== undefined && (!Array.isArray(question.attachmentIds) ||
+        question.attachmentIds.length > maxQuestionAttachments || question.attachmentIds.some((id) => !attachmentId(id)) ||
+        new Set([question.mediaId, ...question.attachmentIds].filter(Boolean)).size > maxQuestionAttachments))) {
+    return 'Check the question attachments.';
+  }
   for (const [field, limit] of Object.entries({ body: 12000, answer: 12000, material: 30000 })) {
     const value = question[field];
     if (value !== undefined && (typeof value !== 'string' || value.length > limit)) return 'Check the length of the question text.';

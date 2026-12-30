@@ -109,6 +109,27 @@ async function prepareQuestions(pool) {
     INDEX (module_id),
     FOREIGN KEY (media_id) REFERENCES ielts_media(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS ielts_media_locations (
+    media_id CHAR(36) PRIMARY KEY,
+    module_id VARCHAR(60) NOT NULL,
+    track VARCHAR(24) NOT NULL,
+    INDEX (module_id, track),
+    FOREIGN KEY (media_id) REFERENCES ielts_media(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS ielts_question_attachments (
+    question_id VARCHAR(80) NOT NULL,
+    media_id CHAR(36) NOT NULL,
+    position SMALLINT UNSIGNED NOT NULL,
+    PRIMARY KEY (question_id, media_id),
+    INDEX (media_id),
+    FOREIGN KEY (question_id) REFERENCES ielts_questions(id) ON DELETE CASCADE,
+    FOREIGN KEY (media_id) REFERENCES ielts_media(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS ielts_question_import_sources (
+    question_id VARCHAR(80) PRIMARY KEY,
+    source_payload MEDIUMTEXT NOT NULL,
+    FOREIGN KEY (question_id) REFERENCES ielts_questions(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
 export function openDatabase(kind) {
