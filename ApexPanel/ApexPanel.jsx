@@ -1,0 +1,89 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Bell, Globe, GraduationCap, Menu, Moon, Sun } from 'lucide-react';
+import { Brand } from '../frontend/src/components/SiteLayout';
+import { useLocalState } from '../frontend/src/data/demo';
+import { APEX_PANEL_STORAGE } from '../frontend/src/utils/apexPanelStorage';
+import { PAGE_LINKS } from './navigation';
+import { recordTypes } from './recordTypes';
+import { ApexPanelPageHeading, ApexPanelPagePins } from './components/ApexPanelPagePin';
+import ApexPanelSidebar from './components/ApexPanelSidebar';
+import DashboardToolbarAction from './components/DashboardToolbarAction';
+import Overview, { Activity, Recovery } from './components/Overview';
+import RecordsPanel from './components/RecordsPanel';
+import QuestionBank from './components/QuestionBank';
+import SiteSettings from './components/SiteSettings';
+import FileManager from './components/FileManager';
+import './apexPanel.css';
+
+const PuckEditorPanel = lazy(() => import('./plugins/puck/PuckEditorPanel'));
+
+function Workspace({ view, onSelectView }) {
+  if (view === 'overview') return <Overview onSelectView={onSelectView} />;
+  if (view === 'questions') return <QuestionBank />;
+  if (view === 'file-manager') return <FileManager />;
+  if (view === 'puck-editor') return <PuckEditorPanel onSelectView={onSelectView} />;
+  if (view === 'recovery') return <Recovery onSelectView={onSelectView} />;
+  if (recordTypes[view]) return <RecordsPanel view={view} />;
+  return <SiteSettings view={view} />;
+}
+
+export default function ApexPanel() {
+  const [params, setParams] = useSearchParams();
+  const current = PAGE_LINKS.find(({ view }) => view === params.get('view')) || PAGE_LINKS[0];
+  const [collapsed, setCollapsed] = useLocalState(APEX_PANEL_STORAGE.sidebarCollapsed, false);
+  const [darkMode, setDarkMode] = useLocalState(APEX_PANEL_STORAGE.darkMode, false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const mobileTriggerRef = useRef(null);
+  const activity = useRef(null);
+
+  useEffect(() => {
+    document.title = `${current.label} | 9BandIELTS ApexPanel`;
+    window.scrollTo(0, 0);
+  }, [current]);
+
+  function selectView(view) {
+    setParams(view === 'overview' ? {} : { view });
+  }
+
+  return <ApexPanelPagePins accountId="demo" activePage={{ id: current.view, label: current.label }}>
+    <div className={darkMode ? 'dark' : ''}>
+      <div className="apex min-h-dvh bg-slate-50 text-sm text-slate-900 dark:bg-zinc-950 dark:text-slate-100">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 lg:px-6 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex items-center gap-2">
+            <button ref={mobileTriggerRef} className="grid size-10 place-items-center lg:hidden"
+              aria-label="Open ApexPanel sidebar" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}><Menu size={21} /></button>
+            <Brand /><span className="ml-2 hidden font-bold sm:inline">ApexPanel</span>
+          </div>
+          <div className="flex gap-1.5">
+            <DashboardToolbarAction label="Website" to="/"><Globe size={17} /></DashboardToolbarAction>
+            <DashboardToolbarAction label="Student dashboard" to="/dashboard"><GraduationCap size={17} /></DashboardToolbarAction>
+            <DashboardToolbarAction label="Activity" onClick={() => activity.current.showModal()}><Bell size={17} /></DashboardToolbarAction>
+            <DashboardToolbarAction label={darkMode ? 'Light mode' : 'Dark mode'} onClick={() => setDarkMode(!darkMode)}>
+              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
+            </DashboardToolbarAction>
+          </div>
+        </header>
+        <div className="flex min-h-[calc(100dvh-4rem)]">
+          <ApexPanelSidebar darkMode={darkMode} activeView={current.view} collapsed={collapsed} setCollapsed={setCollapsed}
+            drawerOpen={drawerOpen} mobileTriggerRef={mobileTriggerRef} onCloseDrawer={closeDrawer} onSelectView={selectView} />
+          <main className="mx-auto min-w-0 max-w-7xl flex-1 space-y-5 p-4 sm:p-7">
+            <div>
+              <ApexPanelPageHeading className="text-2xl font-extrabold tracking-tight">{current.label}</ApexPanelPageHeading>
+              <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">9BandIELTS ApexPanel · Local demo</p>
+            </div>
+            <Suspense fallback={<p role="status">Loading editor…</p>}>
+              <Workspace key={current.view} view={current.view} onSelectView={selectView} />
+            </Suspense>
+          </main>
+        </div>
+        <dialog className="m-auto max-h-[80dvh] w-[92%] max-w-lg rounded-2xl bg-white p-4 text-inherit backdrop:bg-black/50 dark:bg-zinc-900"
+          aria-label="Recent activity" ref={activity}>
+          <Activity />
+          <button className="admin-button mt-3" onClick={() => activity.current.close()}>Close</button>
+        </dialog>
+      </div>
+    </div>
+  </ApexPanelPagePins>;
+}

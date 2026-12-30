@@ -1,0 +1,34 @@
+@reference "../frontend/src/index.css";
+
+.admin-card {
+  @apply rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900;
+}
+.admin-card > label { @apply block text-sm font-semibold; }
+.admin-field {
+  @apply block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal dark:border-zinc-700 dark:bg-zinc-900;
+}
+label > .admin-field { @apply mt-2; }
+.admin-button, .admin-primary {
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold;
+}
+.admin-button {
+  @apply border border-slate-200 bg-white hover:border-theme-primary aria-pressed:border-theme-primary aria-pressed:bg-theme-primary/10 aria-pressed:text-theme-secondary dark:border-zinc-700 dark:bg-zinc-900 dark:aria-pressed:text-theme-dark-accent;
+}
+.admin-primary { @apply bg-theme-primary text-white hover:bg-theme-secondary; }
+.admin-table { @apply w-full text-left text-xs sm:text-sm; }
+.admin-table th { @apply bg-slate-50 text-xs dark:bg-zinc-800; }
+.admin-table th, .admin-table td { @apply px-3 py-3 sm:px-5; }
+.admin-table td { @apply max-w-md border-t border-slate-100 wrap-anywhere dark:border-zinc-800; }
+.apex .brand { font-size: 20px; }
+.apex .brand img { width: 33px; height: 33px; }
+.dark .track-switch { background: #27272a; }
+.dark .track-switch button { color: #e4e4e7; }
+.dark .track-switch button[aria-pressed=true] { background: #3f3f46; color: #ff9ba5; }
+@media (max-width: 480px) {
+  .apex .brand span { display: none; }
+  .apex .admin-table td, .apex .admin-table th { padding-inline: 7px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .apexpanel-mobile-navigation-enter { animation: slide-in 220ms ease-out; }
+  @keyframes slide-in { from { transform: translateX(-100%); } }
+}
